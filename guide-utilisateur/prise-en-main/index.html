@@ -1,0 +1,1595 @@
+
+<!doctype html>
+<html lang="fr" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Guide utilisateur et documentation technique du front-end de Smart Campus (Université Nouveaux Horizons)">
+      
+      
+      
+      
+        <link rel="prev" href="../..">
+      
+      
+        <link rel="next" href="../parcours-candidat-etudiant/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Prise en main - Smart Campus — Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#prise-en-main" class="md-skip">
+          Aller au contenu
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="En-tête">
+    <a href="../.." title="Smart Campus — Documentation" class="md-header__button md-logo" aria-label="Smart Campus — Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Smart Campus — Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Prise en main
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Rechercher" placeholder="Rechercher" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Recherche">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Effacer" aria-label="Effacer" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initialisation de la recherche
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Smart Campus — Documentation" class="md-nav__button md-logo" aria-label="Smart Campus — Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Smart Campus — Documentation
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Accueil
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guide utilisateur
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guide utilisateur
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prise en main
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prise en main
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#profils-et-acces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profils et accès
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#se-connecter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Se connecter
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mot-de-passe-oublie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mot de passe oublié
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#se-reperer-dans-lapplication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Se repérer dans l'application
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Se repérer dans l&#39;application">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#le-tableau-de-bord" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Le tableau de bord
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gerer-son-compte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gérer son compte
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Gérer son compte">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#modifier-son-profil" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modifier son profil
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changer-son-mot-de-passe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changer son mot de passe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#choisir-lapparence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choisir l'apparence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#se-deconnecter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Se déconnecter
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#travailler-avec-les-listes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Travailler avec les listes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Travailler avec les listes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rechercher-et-filtrer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rechercher et filtrer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#les-boutons-de-la-liste" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Les boutons de la liste
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#importer-depuis-excel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Importer depuis Excel
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#messages-frequents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages fréquents
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../parcours-candidat-etudiant/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parcours du candidat et de l'étudiant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../candidatures-etudiants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Candidatures et étudiants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gestion-academique/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gestion académique
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../professeurs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Professeurs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../emplois-du-temps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Emplois du temps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../utilisateurs-droits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Utilisateurs, profils et droits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Développement
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Développement
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developpement/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developpement/technologies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technologies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developpement/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developpement/creer-un-module/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Démarrage rapide : créer un module
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developpement/brancher-un-module/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Brancher un module
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developpement/communication-backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Communication avec le backend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table des matières">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table des matières
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#profils-et-acces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profils et accès
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#se-connecter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Se connecter
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mot-de-passe-oublie" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mot de passe oublié
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#se-reperer-dans-lapplication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Se repérer dans l'application
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Se repérer dans l&#39;application">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#le-tableau-de-bord" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Le tableau de bord
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gerer-son-compte" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gérer son compte
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Gérer son compte">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#modifier-son-profil" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modifier son profil
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#changer-son-mot-de-passe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changer son mot de passe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#choisir-lapparence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choisir l'apparence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#se-deconnecter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Se déconnecter
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#travailler-avec-les-listes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Travailler avec les listes
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Travailler avec les listes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rechercher-et-filtrer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rechercher et filtrer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#les-boutons-de-la-liste" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Les boutons de la liste
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#importer-depuis-excel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Importer depuis Excel
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#messages-frequents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages fréquents
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="prise-en-main">Prise en main<a class="headerlink" href="#prise-en-main" title="Permanent link">&para;</a></h1>
+<p>Cette page explique comment se connecter, se repérer dans l'application, gérer son compte et utiliser les listes. Elle concerne tous les utilisateurs.</p>
+<p><strong>Profils concernés :</strong> Administrateur, Secrétaire académique, Professeur, Étudiant, Candidat.</p>
+<h2 id="profils-et-acces">Profils et accès<a class="headerlink" href="#profils-et-acces" title="Permanent link">&para;</a></h2>
+<p>Ce que vous voyez dans le menu dépend de votre <strong>profil métier</strong>. Un compte peut avoir plusieurs profils.</p>
+<table>
+<thead>
+<tr>
+<th>Écran</th>
+<th style="text-align: center;">Administrateur</th>
+<th style="text-align: center;">Secrétaire académique</th>
+<th style="text-align: center;">Professeur</th>
+<th style="text-align: center;">Étudiant</th>
+<th style="text-align: center;">Candidat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tableau de bord</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+</tr>
+<tr>
+<td>Profil, Préférences</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+</tr>
+<tr>
+<td>Académique › Facultés, Unités d'enseignement, Cours</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Académique › Ma faculté</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Académique › Mes cours</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Académique › Professeurs</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Académique › Étudiants</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Planification › Horaires</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Planification › Mon horaire</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Admission › Candidatures</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr>
+<td>Admission › Mon dossier</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;">✓</td>
+</tr>
+<tr>
+<td>Configuration › Paramètres</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;">✓</td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+</tbody>
+</table>
+<p>Les droits de chaque profil sont définis sur le serveur. Ce tableau reflète la configuration actuelle et peut évoluer.</p>
+<p>Dans un écran, un bouton de création, de modification ou de suppression n'apparaît que si votre profil a ce droit. Si un bouton décrit dans ce guide est absent de votre écran, votre profil ne le permet pas.</p>
+<h2 id="se-connecter">Se connecter<a class="headerlink" href="#se-connecter" title="Permanent link">&para;</a></h2>
+<p><img alt="Page de connexion : champs Email et Mot de passe, bouton Se connecter" src="../../assets/captures/prise-en-main/connexion.png" /></p>
+<ol>
+<li>Ouvrez l'adresse de l'application dans votre navigateur.</li>
+<li>Dans <strong>Email</strong>, saisissez votre adresse.</li>
+<li>Dans <strong>Mot de passe</strong>, saisissez votre mot de passe.</li>
+<li>Cliquez sur <strong>Se connecter</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> le tableau de bord s'affiche.</p>
+<p>Les candidats reçoivent leurs identifiants par e-mail après l'envoi du formulaire de pré-inscription (voir <a href="../parcours-candidat-etudiant/">Parcours candidat et étudiant</a>). Les autres comptes sont créés par un administrateur (voir <a href="../utilisateurs-droits/">Utilisateurs, profils et droits</a>).</p>
+<h2 id="mot-de-passe-oublie">Mot de passe oublié<a class="headerlink" href="#mot-de-passe-oublie" title="Permanent link">&para;</a></h2>
+<p><img alt="Page Mot de passe oublié : champ adresse mail et bouton Envoyez le lien" src="../../assets/captures/prise-en-main/mot-de-passe-oublie.png" /></p>
+<ol>
+<li>Sur la page de connexion, cliquez sur <strong>Mot de passe oublié ?</strong>.</li>
+<li>Saisissez votre adresse e-mail.</li>
+<li>Cliquez sur <strong>Envoyez le lien</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> le message « Si cette adresse email est associée à un compte, un lien de récupération vous sera envoyé. » s'affiche. Ce message est le même que l'adresse existe ou non.</p>
+<p>Pour choisir un nouveau mot de passe :</p>
+<ol>
+<li>Ouvrez le lien reçu par e-mail. La page <strong>Choisir un nouveau mot de passe</strong> s'affiche.</li>
+<li>Saisissez le <strong>Nouveau mot de passe</strong>. Il doit respecter toutes les règles affichées :<ul>
+<li>au moins une lettre minuscule ;</li>
+<li>au moins une lettre majuscule ;</li>
+<li>au moins un chiffre ;</li>
+<li>au moins un caractère spécial parmi <code>@ $ ! % * ? &amp;</code> ;</li>
+<li>entre 8 et 12 caractères.</li>
+</ul>
+</li>
+<li>Saisissez-le à nouveau dans <strong>Confirmation du mot de passe</strong>.</li>
+<li>Cliquez sur <strong>Continuer</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> vous revenez à la page de connexion avec le message « Votre mot de passe a été réinitialisé avec succès. Veuillez vous connecter. »</p>
+<h2 id="se-reperer-dans-lapplication">Se repérer dans l'application<a class="headerlink" href="#se-reperer-dans-lapplication" title="Permanent link">&para;</a></h2>
+<p>L'écran se compose de trois zones :</p>
+<ul>
+<li><strong>la barre supérieure</strong>, avec le nom de l'application et le bouton <strong>Profil utilisateur</strong> (en haut à droite) ;</li>
+<li><strong>le menu latéral</strong>, organisé en sections : <strong>Tableau de bord</strong>, <strong>Académique</strong>, <strong>Planification</strong>, <strong>Admission</strong> et <strong>Configuration</strong> ;</li>
+<li><strong>la zone de travail</strong>. En haut, une barre rappelle où vous êtes (par exemple « Académique » puis « Facultés ») et regroupe les boutons de l'écran, comme <strong>Nouvelle faculté</strong> ou <strong>Modifier</strong>. Quand les boutons sont nombreux, les moins utilisés sont rangés dans le menu <strong>Autres actions</strong> (⋮).</li>
+</ul>
+<p>Une section du menu n'apparaît que si votre profil donne accès à au moins un de ses écrans.</p>
+<h3 id="le-tableau-de-bord">Le tableau de bord<a class="headerlink" href="#le-tableau-de-bord" title="Permanent link">&para;</a></h3>
+<p><img alt="Tableau de bord d'un administrateur avec ses indicateurs" src="../../assets/captures/prise-en-main/tableau-de-bord.png" /></p>
+<p>Le tableau de bord affiche des indicateurs selon votre profil :</p>
+<table>
+<thead>
+<tr>
+<th>Widget</th>
+<th>Contenu</th>
+<th>Profils</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Facultés</strong></td>
+<td>Nombre de facultés</td>
+<td>Administrateur</td>
+</tr>
+<tr>
+<td><strong>Professeurs</strong></td>
+<td>Nombre de professeurs</td>
+<td>Administrateur, Secrétaire académique, Professeur, Étudiant</td>
+</tr>
+<tr>
+<td><strong>Candidatures</strong></td>
+<td>Nombre de candidatures</td>
+<td>Administrateur, Secrétaire académique</td>
+</tr>
+<tr>
+<td><strong>Utilisateurs</strong></td>
+<td>Nombre d'utilisateurs</td>
+<td>Administrateur, Secrétaire académique</td>
+</tr>
+<tr>
+<td><strong>Utilisateurs par profil</strong></td>
+<td>Répartition des comptes par profil, actifs et non actifs</td>
+<td>Administrateur, Secrétaire académique</td>
+</tr>
+</tbody>
+</table>
+<h2 id="gerer-son-compte">Gérer son compte<a class="headerlink" href="#gerer-son-compte" title="Permanent link">&para;</a></h2>
+<p>Cliquez sur le bouton <strong>Profil utilisateur</strong>, en haut à droite. Le menu propose <strong>Profil</strong>, <strong>Préférences</strong> et <strong>Se déconnecter</strong>.</p>
+<h3 id="modifier-son-profil">Modifier son profil<a class="headerlink" href="#modifier-son-profil" title="Permanent link">&para;</a></h3>
+<p>L'écran <strong>Mon profil</strong> contient deux parties : <strong>Informations personnelles</strong> et <strong>Mot de passe</strong>.</p>
+<ol>
+<li>Dans le menu du compte, cliquez sur <strong>Profil</strong>.</li>
+<li>Cliquez sur <strong>Modifier</strong>.</li>
+<li>Modifiez le <strong>Nom d'utilisateur</strong> ou l'<strong>Email</strong>. Le nom d'utilisateur doit contenir 3 à 30 caractères, commencer par une lettre et ne pas contenir d'espace.</li>
+<li>Pour changer de photo, cliquez sur <strong>Changer la photo de profil</strong> et choisissez une image PNG ou JPG.</li>
+<li>Cliquez sur <strong>Enregistrer</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> le message « Profil modifié avec succès. » s'affiche. Si le message vous demande de vous reconnecter, reconnectez-vous.</p>
+<p>Vos <strong>Profils métier</strong> s'affichent sur cet écran, mais vous ne pouvez pas les modifier vous-même.</p>
+<h3 id="changer-son-mot-de-passe">Changer son mot de passe<a class="headerlink" href="#changer-son-mot-de-passe" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Dans <strong>Mon profil</strong>, partie <strong>Mot de passe</strong>, saisissez le <strong>Mot de passe actuel</strong>.</li>
+<li>Saisissez le <strong>Nouveau mot de passe</strong> : 8 à 16 caractères, avec une majuscule, une minuscule, un chiffre et un caractère spécial.</li>
+<li>Saisissez-le à nouveau dans <strong>Confirmation du mot de passe</strong>.</li>
+<li>Cliquez sur <strong>Modifier le mot de passe</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> le message « Mot de passe modifié avec succès. » s'affiche.</p>
+<h3 id="choisir-lapparence">Choisir l'apparence<a class="headerlink" href="#choisir-lapparence" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Dans le menu du compte, cliquez sur <strong>Préférences</strong>.</li>
+<li>Dans <strong>Thème de l'interface</strong>, choisissez <strong>Clair</strong> ou <strong>Sombre</strong>.</li>
+<li>Dans <strong>Preset de l'interface</strong>, choisissez un style : <strong>Aura</strong>, <strong>Lara</strong> ou <strong>Nora</strong>.</li>
+<li>Cliquez sur <strong>Enregistrer les modifications</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> l'apparence change. <strong>Réinitialiser</strong> rétablit la configuration par défaut.</p>
+<p>Ces préférences sont enregistrées dans votre navigateur : sur un autre ordinateur, vous retrouvez l'apparence par défaut.</p>
+<h3 id="se-deconnecter">Se déconnecter<a class="headerlink" href="#se-deconnecter" title="Permanent link">&para;</a></h3>
+<p>Dans le menu du compte, cliquez sur <strong>Se déconnecter</strong>. Vous revenez à la page de connexion.</p>
+<h2 id="travailler-avec-les-listes">Travailler avec les listes<a class="headerlink" href="#travailler-avec-les-listes" title="Permanent link">&para;</a></h2>
+<p>Les listes <strong>Candidatures</strong>, <strong>Étudiants</strong>, <strong>Professeurs</strong>, <strong>Cours</strong> et <strong>Salles</strong> partagent les mêmes outils. Les autres listes proposent au moins un champ de recherche.</p>
+<h3 id="rechercher-et-filtrer">Rechercher et filtrer<a class="headerlink" href="#rechercher-et-filtrer" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Rechercher…</strong> : tapez un mot. La liste ne garde que les lignes qui le contiennent.</li>
+<li><strong>Listes déroulantes</strong> à côté de la recherche, par exemple <strong>Toutes les facultés</strong> ou <strong>Tous les statuts</strong> : elles restreignent la liste.</li>
+<li><strong>Filtres</strong> : un filtre précis sur une colonne.</li>
+</ul>
+<p>Pour ajouter un filtre :</p>
+<ol>
+<li>Cliquez sur <strong>Filtres</strong>.</li>
+<li>Dans <strong>Colonne</strong>, choisissez la colonne.</li>
+<li>Dans <strong>Condition</strong>, choisissez par exemple « contient », « est l'une des valeurs », « entre » ou « est vide ».</li>
+<li>Indiquez la valeur, ou cochez les valeurs voulues.</li>
+<li>Cliquez sur <strong>Ajouter le filtre</strong>.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> le filtre s'affiche sous la barre de recherche, et le nombre de filtres actifs apparaît sur le bouton <strong>Filtres</strong>. Cliquez sur la croix d'un filtre pour le retirer, ou sur <strong>Tout effacer</strong> pour tous les retirer.</p>
+<h3 id="les-boutons-de-la-liste">Les boutons de la liste<a class="headerlink" href="#les-boutons-de-la-liste" title="Permanent link">&para;</a></h3>
+<p>Ces boutons sont des icônes situées au-dessus du tableau. Leur nom s'affiche au survol.</p>
+<table>
+<thead>
+<tr>
+<th>Bouton</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Colonnes</strong></td>
+<td>Choisir les colonnes affichées. <strong>Colonnes par défaut</strong> rétablit le choix initial.</td>
+</tr>
+<tr>
+<td><strong>Imprimer</strong></td>
+<td>Imprime la liste telle qu'elle est affichée : lignes filtrées et colonnes choisies.</td>
+</tr>
+<tr>
+<td><strong>Exporter en Excel</strong></td>
+<td>Télécharge la liste affichée dans un fichier Excel.</td>
+</tr>
+<tr>
+<td><strong>Actualiser</strong></td>
+<td>Recharge la liste depuis le serveur.</td>
+</tr>
+<tr>
+<td><strong>Importer</strong></td>
+<td>Crée des éléments à partir d'un fichier Excel. Présent seulement sur certaines listes, par exemple les <strong>Salles</strong>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="importer-depuis-excel">Importer depuis Excel<a class="headerlink" href="#importer-depuis-excel" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Cliquez sur <strong>Importer</strong>.</li>
+<li>Cliquez sur <strong>Télécharger le modèle</strong>.</li>
+<li>Remplissez le modèle : une ligne par élément. Les colonnes marquées <code>*</code> sont obligatoires.</li>
+<li>Choisissez le fichier rempli, au format <code>.xlsx</code>.</li>
+<li>Vérifiez le contrôle affiché : nombre de lignes prêtes et lignes à corriger, avec la raison de chaque erreur.</li>
+<li>Cliquez sur <strong>Importer N ligne(s)</strong>, où N est le nombre de lignes prêtes.</li>
+</ol>
+<p><strong>Résultat attendu :</strong> le message « … ligne(s) importée(s). » s'affiche, et la liste est actualisée. Les lignes à corriger ne sont pas importées. Les lignes refusées par le serveur sont listées avec leur motif.</p>
+<h2 id="messages-frequents">Messages fréquents<a class="headerlink" href="#messages-frequents" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Signification</th>
+<th>Que faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>« Email ou mot de passe incorrect. Veuillez réessayer. »</td>
+<td>L'adresse ou le mot de passe est faux.</td>
+<td>Vérifiez la saisie, ou utilisez <strong>Mot de passe oublié ?</strong>.</td>
+</tr>
+<tr>
+<td>« Votre compte ne dispose pas des autorisations nécessaires pour accéder à la plateforme. »</td>
+<td>Le compte n'a aucun droit.</td>
+<td>Contactez un administrateur.</td>
+</tr>
+<tr>
+<td>« Impossible de joindre le serveur. »</td>
+<td>Le serveur ne répond pas.</td>
+<td>Vérifiez votre connexion, puis réessayez.</td>
+</tr>
+<tr>
+<td>« Trop de tentatives ont été effectuées. Veuillez patienter avant de réessayer. »</td>
+<td>Trop de demandes de lien en peu de temps.</td>
+<td>Attendez quelques minutes.</td>
+</tr>
+<tr>
+<td>« Le lien de réinitialisation est invalide ou incomplet. »</td>
+<td>Le lien reçu est incomplet ou n'est plus valable.</td>
+<td>Refaites une demande avec <strong>Mot de passe oublié ?</strong>.</td>
+</tr>
+<tr>
+<td><strong>Accès refusé</strong></td>
+<td>Votre profil ne donne pas accès à cette page.</td>
+<td>Si vous pensez qu'il s'agit d'une erreur, contactez un administrateur.</td>
+</tr>
+<tr>
+<td><strong>Page introuvable</strong></td>
+<td>L'adresse n'existe pas.</td>
+<td>Vérifiez l'adresse, ou cliquez sur <strong>Retour à l'accueil</strong>.</td>
+</tr>
+<tr>
+<td>« Session expirée. Reconnecte-toi pour continuer. »</td>
+<td>Votre session a expiré.</td>
+<td>Reconnectez-vous.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Retour en haut de la page
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Documentation version 1.0.0 — 26 novembre 2026
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.highlight"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copi\u00e9 dans le presse-papier", "clipboard.copy": "Copier dans le presse-papier", "search.result.more.one": "1 de plus sur cette page", "search.result.more.other": "# de plus sur cette page", "search.result.none": "Aucun document trouv\u00e9", "search.result.one": "1 document trouv\u00e9", "search.result.other": "# documents trouv\u00e9s", "search.result.placeholder": "Taper pour d\u00e9marrer la recherche", "search.result.term.missing": "Non trouv\u00e9", "select.version": "S\u00e9lectionner la version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
