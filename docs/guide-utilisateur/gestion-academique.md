@@ -79,11 +79,10 @@ Le menu **Académique › Ma faculté** ouvre la fiche de la faculté de votre c
 
 1. Ouvrez **Académique › Unités d'enseignement**.
 2. Cliquez sur **Nouvelle UE**.
-3. Choisissez la **Faculté**, le **Programme** et le **Niveau** : l'UE sera inscrite dans cette promotion.
-4. Saisissez le **Code** (par exemple « UE-INFO-01 ») et choisissez le **Bloc**.
-5. Cliquez sur **Enregistrer**.
+3. Choisissez la **Faculté** et saisissez le **Code** (par exemple « UE-INFO-01 »).
+4. Cliquez sur **Enregistrer**.
 
-**Résultat attendu :** l'UE apparaît dans la **Liste des UE**. Les listes **Faculté**, **Programme** et **Niveau**, au-dessus de la liste, filtrent les UE affichées.
+**Résultat attendu :** l'UE apparaît dans la **Liste des UE**. Pour l'inscrire dans une promotion, ouvrez sa fiche. Les listes **Faculté**, **Programme** et **Niveau**, au-dessus de la liste, filtrent les UE affichées.
 
 ### La fiche d'une UE
 
@@ -106,11 +105,10 @@ Cliquez sur une UE pour ouvrir sa fiche. Elle affiche le **Total crédits de l'U
 
 1. Ouvrez **Académique › Cours**.
 2. Cliquez sur **Nouveau cours**.
-3. Choisissez la **Faculté**, le **Programme**, le **Niveau**, puis l'**Unité d'enseignement**.
-4. Saisissez le **Code** (par exemple « INF-101 »), le **Nom**, la **Description** et les **Crédits**.
-5. Cliquez sur **Enregistrer**.
+3. Choisissez la **Faculté**, puis saisissez le **Code** (par exemple « INF-101 »), le **Nom**, la **Description** et les **Crédits**.
+4. Cliquez sur **Enregistrer**.
 
-**Résultat attendu :** le message « Cours … créé. » s'affiche.
+**Résultat attendu :** le message « Cours … créé. » s'affiche. Pour rattacher le cours à une UE, ouvrez la fiche de l'UE.
 
 La liste affiche **Code**, **Nom**, **Crédits** et **Description**. Choisissez une faculté, un programme et un niveau pour voir les cours d'une promotion.
 

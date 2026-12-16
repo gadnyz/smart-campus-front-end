@@ -17,7 +17,7 @@ import { ToastModule } from 'primeng/toast';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { CourseUnit, CourseUnitDetail, KnowledgeSkillsBloc, UE_BLOC_OPTIONS, blocLabel } from '../../models/course-unit.model';
-import { Observable, catchError, map, of, switchMap } from 'rxjs';
+import { Observable, map, of, switchMap } from 'rxjs';
 import { Faculty } from '../../models/faculty.model';
 import { Program } from '../../models/program.model';
 import { CourseUnitService } from '../../services/course-unit.service';
@@ -79,7 +79,6 @@ export class CourseUnitListPage implements OnInit {
     readonly selectedFacultyId = signal<string | null>(null);
     readonly selectedProgramId = signal<string | null>(null);
     readonly selectedProgramLevelId = signal<string | null>(null);
-    readonly formProgramId = signal<string | null>(null);
     readonly scopedFacultyId = signal<string | null>(null);
     readonly loading = signal(false);
     readonly saving = signal(false);
@@ -120,21 +119,16 @@ export class CourseUnitListPage implements OnInit {
 
     readonly programLevelOptions = computed(() => this.toLevelOptions(this.selectedProgramId()));
 
-    readonly dialogProgramLevelOptions = computed(() => this.toLevelOptions(this.formProgramId()));
-
     /**
-     * L'UE entre au catalogue de la faculté. La promotion est facultative : choisie, l'UE y est
-     * aussitôt inscrite avec son bloc (obligatoire alors).
+     * Création : les seuls champs de `POST /course-units` (faculté, code). L'inscription dans une
+     * promotion se fait depuis la fiche de l'UE. Modification depuis une promotion : le code et
+     * le bloc dans cette promotion.
      */
     readonly form = this.fb.nonNullable.group({
         faculty_id: [null as string | null, Validators.required],
-        program_id: [null as string | null],
-        program_level_id: [null as string | null],
         code: ['', Validators.required],
         knowledge_skills_bloc: [null as KnowledgeSkillsBloc | null]
     });
-
-    readonly blocRequired = signal(false);
 
     readonly actions = computed<SubtopbarAction[]>(() => [
         {
@@ -148,18 +142,6 @@ export class CourseUnitListPage implements OnInit {
     ]);
 
     ngOnInit(): void {
-        this.form.controls.faculty_id.valueChanges.subscribe((facultyId) => {
-            this.form.controls.program_id.setValue(null);
-            this.form.controls.program_level_id.setValue(null);
-            this.formProgramId.set(null);
-            this.loadPrograms(facultyId);
-        });
-        this.form.controls.program_id.valueChanges.subscribe((programId) => {
-            this.form.controls.program_level_id.setValue(null);
-            this.formProgramId.set(programId);
-        });
-        this.form.controls.program_level_id.valueChanges.subscribe((programLevelId) => this.syncBlocValidator(programLevelId));
-
         const locked = this.facultyScope.scopedIdFor('academic:course-unit:read');
         if (locked) {
             this.scopedFacultyId.set(locked);
@@ -183,9 +165,8 @@ export class CourseUnitListPage implements OnInit {
         }
     }
 
-    private syncBlocValidator(programLevelId: string | null): void {
-        const required = !!programLevelId || this.editingInPromotion();
-        this.blocRequired.set(required);
+    private syncBlocValidator(): void {
+        const required = this.editingInPromotion();
         this.form.controls.knowledge_skills_bloc.setValidators(required ? Validators.required : null);
         this.form.controls.knowledge_skills_bloc.updateValueAndValidity({ emitEvent: false });
     }
@@ -222,60 +203,34 @@ export class CourseUnitListPage implements OnInit {
     }
 
     openCreateDialog(): void {
-        const facultyId = this.scopedFacultyId() ?? this.selectedFacultyId();
-        const programId = this.selectedProgramId();
         this.editingId.set(null);
         this.editingBloc = null;
-        this.enablePlacement();
+        this.enableFaculty();
         this.form.reset(
-            {
-                faculty_id: facultyId,
-                program_id: programId,
-                program_level_id: this.selectedProgramLevelId(),
-                code: '',
-                knowledge_skills_bloc: null
-            },
+            { faculty_id: this.scopedFacultyId() ?? this.selectedFacultyId(), code: '', knowledge_skills_bloc: null },
             { emitEvent: false }
         );
-        this.formProgramId.set(programId);
-        this.syncBlocValidator(this.selectedProgramLevelId());
-        if (facultyId) {
-            this.loadPrograms(facultyId);
-        }
+        this.syncBlocValidator();
         this.dialogVisible.set(true);
     }
 
     openEditDialog(unit: CourseUnitRow): void {
-        const facultyId = this.selectedFacultyId();
-        const programId = this.selectedProgramId();
         this.editingId.set(unit.id);
         this.editingBloc = unit.bloc;
         this.form.reset(
-            {
-                faculty_id: facultyId,
-                program_id: programId,
-                program_level_id: this.selectedProgramLevelId(),
-                code: unit.code,
-                knowledge_skills_bloc: unit.bloc
-            },
+            { faculty_id: this.selectedFacultyId(), code: unit.code, knowledge_skills_bloc: unit.bloc },
             { emitEvent: false }
         );
-        this.syncBlocValidator(this.selectedProgramLevelId());
-        this.formProgramId.set(programId);
-        if (facultyId) {
-            this.loadPrograms(facultyId);
-        }
-        // L'UE reste dans sa promotion : l'inscrire ailleurs se fait depuis sa fiche (tronc commun).
+        this.syncBlocValidator();
+        // La faculté d'une UE ne change pas (`PUT /course-units/{id}` ne prend que le code).
         this.form.controls.faculty_id.disable({ emitEvent: false });
-        this.form.controls.program_id.disable({ emitEvent: false });
-        this.form.controls.program_level_id.disable({ emitEvent: false });
         this.dialogVisible.set(true);
     }
 
     closeDialog(): void {
         this.dialogVisible.set(false);
         this.editingId.set(null);
-        this.enablePlacement();
+        this.enableFaculty();
     }
 
     submit(): void {
@@ -287,46 +242,29 @@ export class CourseUnitListPage implements OnInit {
         const raw = this.form.getRawValue();
         const code = raw.code.trim();
         const bloc = raw.knowledge_skills_bloc;
-        const programLevelId = raw.program_level_id;
+        const programLevelId = this.selectedProgramLevelId();
         const facultyId = raw.faculty_id as string;
         const editingId = this.editingId();
         this.saving.set(true);
 
-        const request$: Observable<{ code: string; enrolled: boolean }> = editingId
+        const request$: Observable<string> = editingId
             ? this.courseUnitService.update(editingId, { code }).pipe(
                   switchMap((unit) =>
                       !programLevelId || !bloc || bloc === this.editingBloc
-                          ? of({ code: unit.code, enrolled: false })
-                          : this.courseUnitService.changeBloc(editingId, programLevelId, bloc).pipe(map(() => ({ code: unit.code, enrolled: false })))
+                          ? of(unit.code)
+                          : this.courseUnitService.changeBloc(editingId, programLevelId, bloc).pipe(map(() => unit.code))
                   )
               )
-            : this.courseUnitService.create({ code, faculty_id: facultyId }).pipe(
-                  switchMap((unit) =>
-                      programLevelId && bloc
-                          ? this.courseUnitService.addToCurriculum(unit.id, programLevelId, bloc).pipe(
-                                map(() => ({ code: unit.code, enrolled: true })),
-                                // L'UE existe : seule l'inscription a échoué, à refaire depuis sa fiche.
-                                catchError((error: HttpErrorResponse) => {
-                                    this.showError(apiErrorMessage(error, `UE ${unit.code} créée, mais non inscrite dans la promotion : inscrivez-la depuis sa fiche.`));
-                                    return of({ code: unit.code, enrolled: false });
-                                })
-                            )
-                          : of({ code: unit.code, enrolled: false })
-                  )
-              );
+            : this.courseUnitService.create({ code, faculty_id: facultyId }).pipe(map((unit) => unit.code));
 
         request$.subscribe({
-            next: (result) => {
+            next: (savedCode) => {
                 this.saving.set(false);
                 this.dialogVisible.set(false);
                 this.editingId.set(null);
-                this.enablePlacement();
-                if (!editingId && result.enrolled) {
-                    this.selectedProgramId.set(raw.program_id);
-                    this.selectedProgramLevelId.set(programLevelId);
-                }
+                this.enableFaculty();
                 this.load();
-                this.showSuccess(editingId ? `UE ${result.code} modifiée.` : `UE ${result.code} créée.`);
+                this.showSuccess(editingId ? `UE ${savedCode} modifiée.` : `UE ${savedCode} créée.`);
             },
             error: (error: HttpErrorResponse) => {
                 this.saving.set(false);
@@ -335,12 +273,10 @@ export class CourseUnitListPage implements OnInit {
         });
     }
 
-    private enablePlacement(): void {
+    private enableFaculty(): void {
         if (!this.scopedFacultyId()) {
             this.form.controls.faculty_id.enable({ emitEvent: false });
         }
-        this.form.controls.program_id.enable({ emitEvent: false });
-        this.form.controls.program_level_id.enable({ emitEvent: false });
     }
 
     blocLabel(bloc: string | null): string {

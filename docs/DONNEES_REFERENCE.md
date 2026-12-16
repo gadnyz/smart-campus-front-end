@@ -26,8 +26,9 @@ Dossier versionné : [`database/seed-data/fsi-2026-2027/`](../database/seed-data
 | `fsi_affectations.csv` | 203 lignes « qui enseigne quoi » 2026-2027 | Fourni par l'UNH | 2026-11-08 |
 | `fsi_enseignants_complements.csv` | Sexe, naissance, état civil, nationalité, téléphone | **Généré** par `tools/generate-fsi-complements.mjs` | 2026-11-08 |
 | `fsi_blocs.csv` | Bloc de compétences de chaque UE, avec justification | **Déduit** (titre du cours + formation), validé le 2026-11-08 | 2026-11-08 |
-| `salles.csv` | 8 salles (6 réelles + 2 provisoires « A POURVOIR », « A MODIFIER ») | Noms et bâtiments fournis par l'UNH ; capacité 60 **provisoire** | 2026-11-08 |
+| `salles.csv` | 12 salles (6 réelles + 2 provisoires « A POURVOIR », « A MODIFIER » + 4 ajoutées le 2026-12-16) | Noms et bâtiments fournis par l'UNH ; capacité 60 **provisoire** | 2026-12-16 |
 | `horaires/fsi_horaire_2026-11-07_2026-11-14.csv` | 43 séances du 07/11 au 14/11/2026 | Retranscription du PDF « HORAIRE DES COURS » (21 pages, 12 promotions) | 2026-11-08 |
+| `horaires/fsi_horaire_2026-12-14_2026-12-19.csv` | 36 séances du 14/12 au 19/12/2026 | Retranscription de 4 PDF (L1 SI, L2 SI, L3 GL, L4 IA) | 2026-12-16 |
 | `fsi_postnoms_releves.csv` | Postnoms et titres de 7 enseignants | Relevés dans le PDF d'horaire, **pas encore appliqués** | 2026-11-08 |
 | `../structure/facultes_programmes.csv` | 8 facultés, 24 programmes, niveaux et tronc commun | Liste fournie par l'UNH ; codes proposés et validés | 2026-11-08 |
 | `../candidats-2026-2027/candidats.csv` | 20 candidats de démonstration | **Généré** par `tools/generate-candidates.mjs` (déterministe) | 2026-11-08 |
@@ -105,10 +106,19 @@ Le fichier `fsi_repartition_2026-2027.json` reçu en même temps n'est pas conse
 10. Samedi 07/11, Méthodologie (TC L1) : présente seulement sur l'horaire L1 SI, elle est **gardée** pour tout le TC L1.
 11. Salles : SALLE JUSTINE, 432, 442 et 402 A dans le **Bâtiment UNH 1** ; ATELIER GENIE ELECT. (laboratoire) et LOCAL 7 dans le **Bâtiment UNH 2**. Capacité 60 provisoire. « A POURVOIR » et « A MODIFIER » sont des salles provisoires (Campus UNH), à remplacer.
 12. Une semaine de l'application va du lundi au dimanche : le samedi 07/11 forme un horaire séparé (semaine du 02/11).
-13. Tous les horaires sont **validés**, donc visibles par les étudiants. Toutes les séances sont de type « Cours » (LECTURE), avec le titulaire comme enseignant.
+13. Tous les horaires sont **validés**, donc visibles par les étudiants. Toutes les séances de novembre sont de type « Cours » (LECTURE), avec le titulaire comme enseignant.
 14. Séances partagées (une seule réservation de salle et d'enseignant, visible par toutes les promotions concernées) : Télématique et Anglais technique 3 (L3 GL, SI, IA) ; Programmation mobile (L4 GL, SI, IA).
 15. La colonne `remarque` des fichiers d'horaire est interne : elle n'est jamais envoyée comme note visible.
 16. Grades : on garde ceux de `fsi_enseignants.csv`, même quand le PDF indique un autre titre. Le PDF donne « Ass. » pour Papy Mukanda (CC dans le fichier), « Prof. » pour Lisongomi (CC), Mufind et Masakuna (PA).
+
+**Horaire du 14/12 au 19/12/2026 (2026-12-16)** :
+
+16a. Quatre PDF fournis. L1 et L2 sont le **tronc commun** (`TC L1`, `TC L2`). L3 (PDF GL) est **partagé** avec SI L3 et IA L3. L4 : **seule IA L4** a cours cette semaine.
+16b. Les fichiers d'horaire acceptent deux colonnes facultatives : `type` (LECTURE par défaut, PRACTICAL_WORK, EXAM, TEST) et `note`, **visible** dans l'horaire (500 caractères au plus). La colonne `remarque` reste interne.
+16c. Séances de TP (PRACTICAL_WORK) : Physique en salle « TP » (15/12 et 19/12, TC L1), Mathématiques du 18/12 (TC L1, note : assistant Danny Kasongo), Programmation orientée objet du 14/12 après-midi (TC L2, note : assistante Audrey Kasongo), Système d'exploitation les 15/12 et 17/12 après-midi (TC L2). Les séances restent au nom du titulaire.
+16d. Séances de l'après-midi en ROTONDE (L3) : note « Travail en groupe », reprise du PDF.
+16e. Salles nouvelles : « LABORATOIRE CISCO » (écrit « LABORATORIE CISCO » sur le PDF, nom corrigé, type laboratoire), « ROTONDE », « SIC3 AMPHI », et « TP » (nom repris tel quel). Lieu « Campus UNH » et capacité 60, provisoires. La salle « N/A » du PDF L2 devient « A POURVOIR ».
+16f. Méthodes de recherche (MRI1361-EC1, L3 partagé) : Bagula, titulaire GL et SI, est retenu comme sur le PDF (le titulaire IA dans les données est ENS035).
 
 **Structure UNH et candidats (2026-11-08)** :
 
@@ -140,6 +150,9 @@ Le fichier `fsi_repartition_2026-2027.json` reçu en même temps n'est pas conse
 | Mot de passe SMTP Gmail en clair dans `application-dev.yaml` (backend) | Secret exposé dans l'historique Git | Changer ce mot de passe et le passer en variable d'environnement |
 | Postnoms relevés dans le PDF (7 enseignants, `fsi_postnoms_releves.csv`) | Pas encore appliqués aux fiches ni aux adresses | Décider de l'application, au fil des autres postnoms |
 | Capacité des salles (60 provisoire) et salles « A POURVOIR » / « A MODIFIER » | Les contrôles de capacité ne sont pas fiables | Capacités réelles, puis réattribution des séances concernées (6 séances TC L2 : 1 « A POURVOIR », 5 « A MODIFIER ») |
+| Salles ajoutées le 2026-12-16 (LABORATOIRE CISCO, ROTONDE, SIC3 AMPHI, TP) | Lieu « Campus UNH » et capacité 60 provisoires ; « TP » n'est sans doute pas un vrai nom de salle | Lieu, capacité et nom réels ; 5 séances TC L2 de la semaine du 14/12 sont aussi en « A POURVOIR » |
+| Horaire du 14/12 : Bagula (ENS001) en L3 de 13h à 17h et en TC L2 de 14h à 18h, du 15/12 au 18/12 | L'application accepte (avertissement) ; il ne peut pas être aux deux | Vérifier l'horaire avec la FSI |
+| Horaire du 14/12 : « Prof. Daniel Katual » (CC dans le fichier), « DANY Kasongo » (Danny dans le fichier) | Grades et orthographe du fichier gardés | Confirmation RH |
 | UE programmées hors de leur semestre de maquette : Électronique (S2), RIF1241 et AGT1241 (S4), PAU1361 (S6) en novembre | L'application l'accepte | Vérifier la maquette ou l'horaire |
 | 8 candidats visés « en attente » restés en **brouillon** | Le statut PENDING n'est atteint qu'au premier document déposé (`CandidateDocumentService`) ; aucun document n'a été fourni | Décider : document de démonstration, ou les laisser en brouillon |
 | L'API ne permet pas de changer l'ordre d'un niveau (`UpdateLevelRequest` sans `order`) | Toute réorganisation des niveaux passe par SQL | Évolution backend si besoin |
@@ -208,12 +221,13 @@ Restaurer une sauvegarde : `docker cp backups/<dossier>/dev.dump smart-campus-po
 | Enseignants / comptes utilisateurs | 39 / 40 (avec l'admin) |
 | Affectations (titulaires / assistants) | 137 (66 / 71) |
 | Crédits par niveau de programme (TC L1, TC L2, GL/SI/IA L3 et L4) | 60 chacun (2 × 30) |
-| Salles | 8 |
-| Horaires validés (semaines du 02/11 et du 09/11) | 13 (5 + 8) |
-| Séances | 43 (dont 12 partagées) |
+| Salles | 12 |
+| Horaires validés (semaines du 02/11, du 09/11 et du 14/12) | 19 (5 + 8 + 6) |
+| Séances | 79 (dont 21 partagées) |
 
 Séances visibles par promotion, semaine du 09/11 : TC L1 11, TC L2 10, GL L3 6, SI L3 6, IA L3 11, GL L4 5, SI L4 8, IA L4 5. Semaine du 02/11 (samedi 07/11) : TC L1 1, TC L2 1, GL/SI/IA L3 1 chacun.
 
 Historique :
 - 2026-11-08 : sauvegarde `backups/2026-11-08_1933/`, reset complet, premier import FSI 2026-2027 (330 objets créés), relance sans création de doublon.
 - 2026-11-08 : import des salles et de l'horaire du 07/11 au 14/11/2026 (8 salles, 13 horaires validés, 43 séances), relance sans doublon, calendrier vérifié dans l'interface.
+- 2026-12-16 : import de l'horaire du 14/12 au 19/12/2026 (4 salles, 6 horaires validés, 36 séances dont 9 partagées). Séances visibles : TC L1 10, TC L2 11, GL/SI/IA L3 9 chacun, IA L4 6. Relance sans doublon.
