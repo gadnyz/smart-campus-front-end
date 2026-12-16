@@ -31,6 +31,11 @@ export class StudentService {
         return this.http.get<unknown>(`${this.baseUrl}/${id}`).pipe(map(normalizeStudent));
     }
 
+    /** Fiche de l'étudiant connecté (`GET /students/me`). */
+    getMe(): Observable<Student> {
+        return this.http.get<unknown>(`${this.baseUrl}/me`).pipe(map(normalizeStudent));
+    }
+
     update(id: string, payload: StudentRequest): Observable<Student> {
         return this.http.put<unknown>(`${this.baseUrl}/${id}`, payload).pipe(map(normalizeStudent));
     }

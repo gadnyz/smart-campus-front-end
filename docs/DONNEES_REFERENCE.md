@@ -41,10 +41,10 @@ Le fichier `fsi_repartition_2026-2027.json` reçu en même temps n'est pas conse
 | Faculté FSI | `faculties` code `FSI` | |
 | Parcours TC, GL, SI, IA + 2 Masters | `programs` `FSI-TC`, `FSI-GL`, `FSI-SI`, `FSI-IA`, `FSI-MIL`, `FSI-MCS` | Masters créés **sans cours** |
 | Niveaux | `levels` PREPA, L1–L4, M1, M2 (ordre 1–7) | L1-L2 de `FSI-TC` marqués « tronc commun » ; l'ordre d'un niveau **n'est pas modifiable par l'API** |
-| UE | `course_units` (code seul) | Intitulé, semestre et volumes **non stockés** (pas de colonne) ; l'intitulé de l'UE est repris dans la description des cours |
-| Maquette | `curriculum_course_units` (UE × niveau de programme) | Une UE commune n'existe qu'une fois, rattachée à plusieurs niveaux de programme |
-| Bloc de compétences | `knowledge_skills_bloc` (obligatoire) | Valeurs de `fsi_blocs.csv` |
-| EC | `courses` (code = code EC, ex. `LTE1111-EC2`) + `course_unit_courses` | Description : `UE <code> – <intitulé UE>` |
+| UE | `course_units` (code + faculté) | Catalogue de la faculté. Intitulé, semestre et volumes **non stockés** (pas de colonne) ; l'intitulé de l'UE est repris dans la description des cours |
+| Maquette | `curriculum_course_units` (UE × niveau de programme, avec bloc) | Une UE commune n'existe qu'une fois, inscrite dans plusieurs niveaux de programme |
+| Bloc de compétences | `knowledge_skills_bloc` (obligatoire, par niveau de programme) | Valeurs de `fsi_blocs.csv` |
+| EC | `courses` (code = code EC, ex. `LTE1111-EC2`, catalogue de la faculté) + `curriculum_courses` | Rattaché à son UE **dans chaque niveau de programme** de l'UE, avec ses crédits. Description : `UE <code> – <intitulé UE>` |
 | Enseignant | `professors` + compte `users` (profil PROFESSOR) | La création d'un enseignant crée son compte et **envoie un e-mail** |
 | Titulaire / Assistant | `course_assignments` `LEAD_INSTRUCTOR` / `CO_INSTRUCTOR` | Par cours et par année (pas par parcours) |
 | Semestre S1…S8 d'une UE | — | **Non géré** (décision 2026-11-08) |

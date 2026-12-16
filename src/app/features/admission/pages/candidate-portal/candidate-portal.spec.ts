@@ -61,7 +61,7 @@ describe('CandidatePortal', () => {
                 provideRouter([]),
                 { provide: CandidateService, useValue: candidateService },
                 { provide: AdmissionAcademicReferenceService, useValue: academicRefs },
-                { provide: PermissionService, useValue: { hasPermission: () => false, canAccess: () => true } }
+                { provide: PermissionService, useValue: { hasPermission: (permission: string) => permission === 'admission:candidate:read:own', canAccess: () => true } }
             ]
         });
         fixture = TestBed.createComponent(CandidatePortal);

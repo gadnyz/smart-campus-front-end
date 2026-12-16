@@ -10,6 +10,7 @@ import { admissionFeature } from './admission/admission.feature';
 import admissionRoutes from './admission/routes';
 import { schedulingFeature } from './scheduling/scheduling.feature';
 import timetableRoutes from './scheduling/timetable/routes';
+import { identityFeature } from './identity/identity.feature';
 
 /**
  * Privilèges des profils tels que l'API les attribue (GET /profiles + /roles, novembre 2026),
@@ -96,8 +97,10 @@ describe('Accès par profil (menus et routes)', () => {
     });
 
     it('should keep students and professors on their personal screens', () => {
-        // Leurs privilèges `academic:professor:read:faculty` ouvrent la liste des professeurs (lecture seule).
-        expect(menu('STUDENT')).toEqual(['Ma faculté', 'Professeurs', 'Mon horaire']);
+        // Le professeur lit la liste des professeurs ; l'étudiant non, le back la lui refuse malgré `professor:read:faculty`.
+        expect(menu('STUDENT')).toEqual(['Ma faculté', 'Mon horaire']);
+        expect(routeOpen('STUDENT', academicRoutes, 'professors')).toBeFalse();
+        expect(routeOpen('STUDENT', academicRoutes, 'professors/:id')).toBeFalse();
         expect(menu('PROFESSOR')).toEqual(['Ma faculté', 'Mes cours', 'Professeurs', 'Mon horaire']);
         for (const profile of ['STUDENT', 'PROFESSOR']) {
             for (const path of ['students', 'courses', 'course-units']) {
@@ -113,6 +116,36 @@ describe('Accès par profil (menus et routes)', () => {
         expect(menu('CANDIDATE')).toEqual(['Mon dossier']);
         expect(routeOpen('CANDIDATE', admissionRoutes, 'candidates')).toBeFalse();
         expect(routeOpen('CANDIDATE', admissionRoutes, 'my-application')).toBeTrue();
+    });
+
+    /** Même règle que `Dashboard.visibleWidgets`. */
+    const widgets = (profile: string): string[] => {
+        authorities = PROFILES[profile];
+        return [academicFeature, admissionFeature, schedulingFeature, identityFeature]
+            .flatMap((feature) => feature.dashboardWidgets ?? [])
+            .filter(visible)
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+            .map((widget) => widget.key);
+    };
+
+    it('should give the student and the candidate a dashboard of their own, and no one else', () => {
+        expect(widgets('STUDENT')).toEqual([
+            'scheduling-student-today',
+            'academic-student-enrollment',
+            'scheduling-student-week'
+        ]);
+        expect(widgets('CANDIDATE')).toEqual(['admission-candidate-progress', 'admission-candidate-documents', 'admission-candidate-choice']);
+        // Le professeur a l'horaire personnel mais pas la fiche étudiant ; le secrétariat a `candidate:read:own` mais gère les candidatures.
+        for (const profile of ['PROFESSOR', 'ACADEMIC_SECRETARY', 'ADMIN']) {
+            expect(widgets(profile).filter((key) => /student-|candidate-(progress|documents|choice)/.test(key)))
+                .withContext(profile)
+                .toEqual([]);
+        }
+        // Un étudiant qui garde le profil Candidat voit son tableau de bord étudiant, pas celui du candidat.
+        authorities = [...PROFILES['STUDENT'], ...PROFILES['CANDIDATE']];
+        const both = [academicFeature, admissionFeature].flatMap((feature) => feature.dashboardWidgets ?? []).filter(visible).map((widget) => widget.key);
+        expect(both).not.toContain('admission-candidate-progress');
+        expect(both).toContain('academic-student-enrollment');
     });
 
     it('should allow writing at a unit scope but never through own', () => {

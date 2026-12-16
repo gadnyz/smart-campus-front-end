@@ -66,6 +66,8 @@ export const academicFeature: AppFeature = {
                     routerLink: ['/academic/professors'],
                     permissions: AcademicManage.Professor,
                     mode: 'any',
+                    // Le back refuse les professeurs aux étudiants, malgré leur droit `professor:read:faculty`.
+                    hiddenWhenPermissions: [AcademicPermission.StudentReadOwn],
                     order: 30
                 },
                 {

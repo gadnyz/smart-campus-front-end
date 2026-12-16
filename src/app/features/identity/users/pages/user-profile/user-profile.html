@@ -33,7 +33,7 @@
                             }
                         </button>
 
-                        <input #avatarInput type="file" hidden accept=".png,.jpg,image/png,image/jpeg"
+                        <input #avatarInput type="file" hidden accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                             (change)="onAvatarInputChange($event)" />
                     </div>
 
@@ -42,6 +42,12 @@
                             {{ currentUser.username }}
                         </div>
                         <div class="text-color-secondary">{{ currentUser.email }}</div>
+                        @if (avatarUploadPercent() !== null) {
+                        <div class="avatar-upload-progress" role="status" [attr.aria-label]="'Envoi de la photo : ' + avatarUploadPercent() + ' %'">
+                            <p-progressbar [value]="avatarUploadPercent()!" [showValue]="false" />
+                            <small class="text-color-secondary">Envoi de la photo… {{ avatarUploadPercent() }} %</small>
+                        </div>
+                        }
                     </div>
                 </div>
 

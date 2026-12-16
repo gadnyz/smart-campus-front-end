@@ -5,6 +5,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ToastModule } from 'primeng/toast';
 import { of } from 'rxjs';
@@ -14,11 +15,14 @@ import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subto
 import { CandidateDocument, CandidateDocumentType, CandidateResponse } from '../../models/candidate.model';
 
 import { PermissionService } from '@/app/core/permissions/permission.service';
+import { SessionAuthoritiesService } from '@/app/core/auth/services/session-authorities.service';
+import { AdmissionPermission } from '../../permissions/permission.model';
 import { AcademicPermission } from '@/app/features/academic/permissions/permission.model';
 
 import { AdmissionAcademicReferenceService } from '../../services/admission-academic-reference.service';
 import { CandidateService } from '../../services/candidate.service';
 import { readableApiText } from '@/app/shared/http/readable-api-text';
+import { DOCUMENT_UPLOAD_POLICY, UploadState, checkUploadFile } from '@/app/shared/upload';
 import {
     CandidateAcademicChoices,
     CandidateDossierDocuments,
@@ -53,6 +57,7 @@ type DocDraft = {
         CommonModule,
         ReactiveFormsModule,
         ButtonModule,
+        ProgressBarModule,
         SkeletonModule,
         ToastModule,
         ContentSubtopbar,
@@ -74,12 +79,29 @@ export class CandidatePortal implements OnInit {
     private readonly messageService = inject(MessageService);
 
     private readonly permissionService = inject(PermissionService);
+    private readonly sessionAuthorities = inject(SessionAuthoritiesService);
 
     readonly studentPlaceholder = signal(false);
+    /** Le compte a déjà les droits du profil Étudiant (nouvelle connexion depuis la validation). */
+    readonly isStudent = this.permissionService.hasPermission(AcademicPermission.StudentReadOwn);
+    readonly openingStudentSpace = signal(false);
+
+    /** Candidat admis encore connecté avec ses droits de candidat : ouvre l'espace étudiant sans reconnexion. */
+    openStudentSpace(): void {
+        this.openingStudentSpace.set(true);
+        this.sessionAuthorities.refreshAndOpenHome().subscribe({
+            error: () => {
+                this.openingStudentSpace.set(false);
+                this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible d’ouvrir l’espace étudiant. Déconnectez-vous puis reconnectez-vous.' });
+            }
+        });
+    }
 
     readonly loading = signal(true);
     readonly saving = signal(false);
     readonly uploading = signal(false);
+    /** Étape de l'envoi de chaque pièce : progression, puis motif en cas d'échec. */
+    readonly uploadStates = signal<Partial<Record<CandidateDocumentType, UploadState>>>({});
     readonly editing = signal(false);
     readonly notFound = signal(false);
     readonly candidate = signal<CandidateResponse | null>(null);
@@ -196,7 +218,8 @@ export class CandidatePortal implements OnInit {
         this.notFound.set(false);
         this.studentPlaceholder.set(false);
 
-        if (this.permissionService.hasPermission(AcademicPermission.StudentReadOwn)) {
+        // Étudiant sans dossier d'admission (importé, par exemple) : rien à consulter ici.
+        if (!this.permissionService.hasPermission(AdmissionPermission.AdmissionCandidateReadOwn)) {
             this.loading.set(false);
             this.studentPlaceholder.set(true);
             this.candidate.set(null);
@@ -205,13 +228,6 @@ export class CandidatePortal implements OnInit {
 
         this.candidateService.getMine(true).subscribe({
             next: (c) => {
-                if (c.candidature.status === 'VALIDATED') {
-                    this.studentPlaceholder.set(true);
-                    this.candidate.set(c);
-                    this.loading.set(false);
-                    return;
-                }
-
                 this.candidate.set(c);
                 patchCandidateForm(this.form, c);
                 this.form.disable();
@@ -331,6 +347,13 @@ export class CandidatePortal implements OnInit {
 
         if (!file || !this.canManageDocuments()) return;
 
+        const refusal = checkUploadFile(file, DOCUMENT_UPLOAD_POLICY);
+        if (refusal) {
+            this.messageService.add({ severity: 'warn', summary: 'Fichier refusé', detail: refusal, life: 8000 });
+            return;
+        }
+        this.setUploadState(type, null);
+
         const alreadyLoaded = (this.candidate()?.documents ?? []).some(
             (d) => d.document_type === type
         );
@@ -375,20 +398,24 @@ export class CandidatePortal implements OnInit {
         if (!candidate || !this.canEdit()) return;
 
         this.uploading.set(true);
+        for (const { type } of files) this.setUploadState(type, { phase: 'preparing', percent: 0 });
         this.candidateService
-            .uploadDocuments(candidate.id, files)
+            .uploadDocuments(candidate.id, files, (type, state) => this.setUploadState(type, state))
             .pipe(finalize(() => this.uploading.set(false)))
             .subscribe({
                 next: (results) => {
-                    const failed = results.some((r) => r === null);
-                    this.pendingDocs.update((docs) => docs.map((d) => ({ ...d, file: null })));
-                    this.load();
+                    const sent = new Set(files.filter((_, index) => results[index] !== null).map(({ type }) => type));
+                    const failed = files.length - sent.size;
+                    // Les pièces envoyées quittent la sélection ; celles en échec y restent pour un nouvel essai.
+                    this.pendingDocs.update((docs) => docs.map((d) => (sent.has(d.type) ? { ...d, file: null } : d)));
+                    for (const type of sent) this.setUploadState(type, null);
+                    if (sent.size) this.load();
                     this.messageService.add({
-                        severity: failed ? 'warn' : 'success',
-                        summary: failed ? 'Téléversement partiel' : 'Documents joints',
-                        detail: failed
-                            ? 'Certains documents n’ont pas pu être envoyés. Réessayez.'
-                            : 'Les documents ont été téléversés avec succès.'
+                        severity: !failed ? 'success' : sent.size ? 'warn' : 'error',
+                        summary: !failed ? 'Documents joints' : sent.size ? 'Téléversement partiel' : 'Échec du téléversement',
+                        detail: !failed
+                            ? 'Les documents ont été téléversés avec succès.'
+                            : `${failed} document${failed > 1 ? 's n’ont' : ' n’a'} pas pu être envoyé${failed > 1 ? 's' : ''} : le motif est indiqué sous la pièce.`
                     });
                 },
                 error: () => {
@@ -399,6 +426,32 @@ export class CandidatePortal implements OnInit {
                     });
                 }
             });
+    }
+
+    uploadState(type: CandidateDocumentType): UploadState | null {
+        return this.uploadStates()[type] ?? null;
+    }
+
+    uploadStepLabel(state: UploadState): string {
+        switch (state.phase) {
+            case 'preparing':
+                return 'Préparation du fichier…';
+            case 'uploading':
+                return `Envoi… ${state.percent} %`;
+            case 'confirming':
+                return 'Enregistrement…';
+            default:
+                return '';
+        }
+    }
+
+    private setUploadState(type: CandidateDocumentType, state: UploadState | null): void {
+        this.uploadStates.update((current) => {
+            const next = { ...current };
+            if (state) next[type] = state;
+            else delete next[type];
+            return next;
+        });
     }
 
     private resolveLabels(c: CandidateResponse): void {

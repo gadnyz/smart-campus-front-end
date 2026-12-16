@@ -39,6 +39,35 @@
     white-space: nowrap;
 }
 
+.document-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+
+    p-progressbar {
+        --p-progressbar-height: 0.375rem;
+    }
+
+    small {
+        color: var(--dossier-muted);
+        font-size: 0.75rem;
+    }
+}
+
+.document-upload-hint {
+    margin: 0.75rem 0 0;
+    color: var(--dossier-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.document-upload-error {
+    width: 100%;
+    color: var(--red-600, #dc2626);
+    font-size: 0.8125rem;
+}
+
 .document-upload {
     display: flex;
     justify-content: flex-end;
@@ -85,4 +114,29 @@
 .portal-empty__icon--success {
     background: color-mix(in srgb, var(--dossier-success) 15%, transparent);
     color: var(--dossier-success);
+}
+
+.portal-admitted {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.875rem;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: var(--dossier-radius);
+    background: var(--green-50, var(--surface-ground));
+
+    > i {
+        color: var(--green-600, var(--primary-color));
+        font-size: 1.5rem;
+    }
+
+    > div {
+        flex: 1 1 16rem;
+    }
+
+    p {
+        margin: 0.125rem 0 0;
+        color: var(--dossier-muted);
+    }
 }

@@ -11,6 +11,8 @@ export interface CourseUnit {
     faculty_id?: string;
     program_level_id: string;
     knowledge_skills_bloc: KnowledgeSkillsBloc;
+    /** Cours de l'UE pour cette promotion, avec leurs crédits ; absent des anciennes réponses. */
+    courses?: CourseUnitCourse[];
     created_at?: string;
     updated_at?: string;
 }
@@ -31,11 +33,22 @@ export interface CourseUnitDetail {
     updated_at?: string;
 }
 
-/** `POST /course-units` : au moins une promotion, toutes de la même faculté. */
+/**
+ * `POST /course-units` : l'UE entre au catalogue d'une faculté. Son inscription dans une
+ * promotion, avec son bloc, se fait ensuite (`addToCurriculum`).
+ */
 export interface CreateCourseUnitRequest {
     code: string;
-    knowledge_skills_bloc: KnowledgeSkillsBloc;
-    program_level_ids: string[];
+    faculty_id: string;
+}
+
+/** Filtres du catalogue des UE d'une faculté (`GET /course-units`). */
+export interface CourseUnitQuery {
+    facultyId?: string | null;
+    search?: string | null;
+    page?: number;
+    size?: number;
+    sort?: string[];
 }
 
 /** `PUT /course-units/{id}` : seul le code ; le bloc se change par promotion. */
@@ -43,7 +56,7 @@ export interface UpdateCourseUnitRequest {
     code: string;
 }
 
-/** Un cours dans une UE, avec ses crédits propres à cette UE (`CourseUnitCourseResponse`). */
+/** Un cours d'une UE dans le curriculum d'une promotion, avec ses crédits là (`CurriculumCourseResponse`). */
 export interface CourseUnitCourse {
     course_id: string;
     code: string;
@@ -51,7 +64,7 @@ export interface CourseUnitCourse {
     credits: number;
 }
 
-/** `POST /course-units/{id}/courses` : crédits du cours par défaut s'ils sont omis. */
+/** `POST /course-units/{id}/program-levels/{pl}/courses` : crédits du cours par défaut s'ils sont omis. */
 export interface AttachCourseRequest {
     course_id: string;
     credits?: number;

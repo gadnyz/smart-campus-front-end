@@ -35,6 +35,7 @@ import { DataFilter } from '@/app/shared/data-table/data-filter/data-filter';
 import { TableToolbar } from '@/app/shared/data-table/table-toolbar/table-toolbar';
 import { listState } from '@/app/shared/data-table/list-state';
 import { resetPageOnChange } from '@/app/shared/data-table/reset-page';
+import { catchError, map, of, switchMap } from 'rxjs';
 
 /** Les colonnes des cours : affichage, recherche, filtres, impression et export. */
 export const COURSE_COLUMNS: ColumnDef<Course>[] = [
@@ -126,11 +127,15 @@ export class CourseListPage implements OnInit {
         }))
     );
 
+    /**
+     * Le cours entre au catalogue de la faculté. Promotion et UE sont facultatives : choisies,
+     * le cours est aussitôt rattaché à l'UE pour cette promotion, avec ses crédits par défaut.
+     */
     readonly form = this.fb.nonNullable.group({
         faculty_id: [null as string | null, Validators.required],
-        program_id: [null as string | null, Validators.required],
-        program_level_id: [null as string | null, Validators.required],
-        course_unit_id: [null as string | null, Validators.required],
+        program_id: [null as string | null],
+        program_level_id: [null as string | null],
+        course_unit_id: [null as string | null],
         code: ['', Validators.required],
         name: ['', Validators.required],
         description: ['', Validators.required],
@@ -279,6 +284,8 @@ export class CourseListPage implements OnInit {
         }
 
         const raw = this.form.getRawValue();
+        const programLevelId = raw.program_level_id;
+        const unitId = raw.course_unit_id;
         this.saving.set(true);
         this.courseService
             .create({
@@ -286,16 +293,32 @@ export class CourseListPage implements OnInit {
                 name: raw.name.trim(),
                 description: raw.description.trim(),
                 credits: raw.credits,
-                course_unit_id: raw.course_unit_id as string
+                faculty_id: raw.faculty_id as string
             })
+            .pipe(
+                switchMap((course) =>
+                    programLevelId && unitId
+                        ? this.courseUnitService.attachCourse(unitId, programLevelId, { course_id: course.id }).pipe(
+                              map(() => ({ course, attached: true })),
+                              // Le cours existe : seul le rattachement a échoué, à refaire depuis la fiche de l'UE.
+                              catchError((error: HttpErrorResponse) => {
+                                  this.showError(apiErrorMessage(error, `Cours ${course.code} créé, mais non rattaché à l’UE : rattachez-le depuis la fiche de l’UE.`));
+                                  return of({ course, attached: false });
+                              })
+                          )
+                        : of({ course, attached: false })
+                )
+            )
             .subscribe({
-                next: (course) => {
+                next: ({ course, attached }) => {
                     this.saving.set(false);
                     this.dialogVisible.set(false);
-                    this.selectedProgramId.set(raw.program_id);
-                    this.selectedProgramLevelId.set(raw.program_level_id);
+                    if (attached) {
+                        this.selectedProgramId.set(raw.program_id);
+                        this.selectedProgramLevelId.set(programLevelId);
+                    }
                     this.load();
-                    this.showSuccess(`Cours ${course.code} créé.`);
+                    this.showSuccess(attached ? `Cours ${course.code} créé et rattaché à l’UE.` : `Cours ${course.code} créé.`);
                 },
                 error: (error: HttpErrorResponse) => {
                     this.saving.set(false);

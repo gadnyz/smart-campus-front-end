@@ -2,6 +2,6 @@ export const environment = {
     production: true,
     appName: 'Smart-campus',
     univesity: 'unh',
-    apiBaseUrl: 'http://localhost:8085',
+    apiBaseUrl: 'https://api-staging.usesmartcampus.com',
     enableDebug: false
 };

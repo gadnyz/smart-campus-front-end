@@ -14,9 +14,9 @@
 <div class="portal-shell">
     <app-content-subtopbar kicker="Admission" title="Mon dossier" [actions]="[]" />
     <div class="portal-empty">
-        <span class="portal-empty__icon portal-empty__icon--success"><i class="pi pi-graduation-cap"></i></span>
-        <h2>Bienvenue dans votre parcours étudiant</h2>
-        <p>Votre admission est confirmée. L’espace étudiant sera bientôt disponible.</p>
+        <span class="portal-empty__icon"><i class="pi pi-folder-open"></i></span>
+        <h2>Aucun dossier d’admission</h2>
+        <p>Votre compte étudiant n’est pas lié à une candidature en ligne.</p>
     </div>
 </div>
 
@@ -33,6 +33,15 @@
 } @else if (candidate(); as c) {
 <div class="portal-shell">
     <app-content-subtopbar kicker="Admission" title="Mon dossier" [actions]="actions()" />
+
+    @if (c.candidature.status === 'VALIDATED') {
+    <div class="portal-admitted" role="status">
+       
+        @if (!isStudent) {
+        <button pButton type="button" icon="pi pi-arrow-right" iconPos="right" label="Ouvrir mon espace étudiant" [loading]="openingStudentSpace()" (click)="openStudentSpace()"></button>
+        }
+    </div>
+    }
 
     <app-candidate-dossier-hero [candidate]="c" [labels]="academicLabels()" [photoUrl]="photoUrl()" (photoError)="onPhotoImageError()" />
 
@@ -52,8 +61,9 @@
                 anchor="portal-documents" (preview)="openDocument($event)" (imageError)="onDocumentImageError($event)">
                 @if (canManageDocuments()) {
                 @for (doc of pendingDocs(); track doc.type) {
-                <input type="file" hidden [id]="'portal_doc_' + doc.type" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" (change)="onDocumentSelected($event, doc.type)" />
+                <input type="file" hidden [id]="'portal_doc_' + doc.type" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" (change)="onDocumentSelected($event, doc.type)" />
                 }
+                <p class="document-upload-hint">PDF, JPG, PNG ou WebP. Un PDF ne doit pas dépasser 5 Mo.</p>
                 @if (missingPendingDocs().length) {
                 <div class="document-upload">
                     <button pButton type="button" label="Téléverser les documents choisis" icon="pi pi-upload" [loading]="uploading()" [disabled]="uploading() || !hasPendingFiles()" (click)="uploadPendingDocuments()"></button>
@@ -64,6 +74,16 @@
 
             <!-- Actions du candidat sur une pièce : remplacer, ou choisir le fichier d'une pièce manquante. -->
             <ng-template #documentActions let-item>
+                @if (uploadState(item.type); as state) {
+                @if (state.phase === 'failed') {
+                <small class="document-upload-error" role="alert"><i class="pi pi-exclamation-triangle"></i> {{ state.message }}</small>
+                } @else {
+                <div class="document-progress" role="status" [attr.aria-label]="item.label + ' : ' + uploadStepLabel(state)">
+                    <p-progressbar [value]="state.percent" [mode]="state.phase === 'uploading' ? 'determinate' : 'indeterminate'" [showValue]="false" />
+                    <small>{{ uploadStepLabel(state) }}</small>
+                </div>
+                }
+                }
                 @if (item.document) {
                 <button pButton type="button" label="Remplacer" icon="pi pi-refresh" size="small" [outlined]="true" severity="secondary" [disabled]="uploading()" (click)="replaceLoadedDocument(item.type)"></button>
                 } @else {

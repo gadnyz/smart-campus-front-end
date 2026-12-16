@@ -44,7 +44,7 @@ describe('CourseDetailPage', () => {
     beforeEach(async () => {
         sessionStorage.removeItem('smartcampus.detail-navigation');
         courseService = jasmine.createSpyObj<CourseService>('CourseService', ['findById', 'update']);
-        unitService = jasmine.createSpyObj<CourseUnitService>('CourseUnitService', ['getByProgramLevel', 'getCourses']);
+        unitService = jasmine.createSpyObj<CourseUnitService>('CourseUnitService', ['getByProgramLevel']);
         const assignmentService = jasmine.createSpyObj<CourseAssignmentService>('CourseAssignmentService', ['getByCourse']);
         const yearService = jasmine.createSpyObj<AcademicYearService>('AcademicYearService', ['getCurrent']);
         const permissionService = jasmine.createSpyObj<PermissionService>('PermissionService', ['hasAnyPermission', 'canAccess', 'canWrite']);
@@ -54,12 +54,15 @@ describe('CourseDetailPage', () => {
         assignmentService.getByCourse.and.returnValue(of([]));
         unitService.getByProgramLevel.and.returnValue(
             of([
-                { id: 'u-1', code: 'FST-DEV', knowledge_skills_bloc: 'DEVELOPMENT', program_level_id: 'pl-1' },
-                { id: 'u-2', code: 'FST-FON', knowledge_skills_bloc: 'FONDAMENTAL', program_level_id: 'pl-1' }
+                {
+                    id: 'u-1',
+                    code: 'FST-DEV',
+                    knowledge_skills_bloc: 'DEVELOPMENT',
+                    program_level_id: 'pl-1',
+                    courses: [{ course_id: 'c-1', code: 'ALG-101', name: 'Algorithmique', credits: 3 }]
+                },
+                { id: 'u-2', code: 'FST-FON', knowledge_skills_bloc: 'FONDAMENTAL', program_level_id: 'pl-1', courses: [] }
             ])
-        );
-        unitService.getCourses.and.callFake((unitId: string) =>
-            of(unitId === 'u-1' ? [{ course_id: 'c-1', code: 'ALG-101', name: 'Algorithmique', credits: 3 }] : [])
         );
         yearService.getCurrent.and.returnValue(of(year));
         permissionService.hasAnyPermission.and.returnValue(true);

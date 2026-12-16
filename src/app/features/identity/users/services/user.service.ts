@@ -134,15 +134,6 @@ export class UsersService {
         return this.http.get<AvatarUploadUrlResponse>(`${this.baseUrl}/me/avatar/upload-url`, { params });
     }
 
-    uploadAvatarFile(uploadUrl: string, file: File): Observable<string> {
-        return this.http.put(uploadUrl, file, {
-            headers: {
-                'Content-Type': file.type
-            },
-            responseType: 'text'
-        });
-    }
-
     confirmAvatarUpload(payload: ConfirmAvatarRequest): Observable<ConfirmAvatarResponse> {
         return this.http.post<ConfirmAvatarResponse>(`${this.baseUrl}/me/avatar/confirm`, payload);
     }

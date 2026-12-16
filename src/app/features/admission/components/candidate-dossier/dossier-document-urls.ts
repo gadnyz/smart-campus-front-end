@@ -1,5 +1,5 @@
 import { DestroyRef, signal } from '@angular/core';
-import { Observable, Subscription, catchError, forkJoin, map, of, tap } from 'rxjs';
+import { Observable, Subscription, catchError, map, merge, of, tap } from 'rxjs';
 import { isSignedUrlExpiredOrExpiring } from '@/app/shared/utils/signed-url';
 import { CandidateDocument } from '../../models/candidate.model';
 
@@ -33,14 +33,18 @@ export class DossierDocumentUrls {
             this.urls.set({});
             return;
         }
-        this.loading = forkJoin(
-            documents.map((document) =>
+        // Chaque pièce s'affiche dès que son URL arrive, sans attendre les autres. Les URL déjà
+        // connues des pièces toujours présentes restent affichées jusqu'à leur remplacement.
+        const ids = new Set(documents.map((document) => document.id));
+        this.urls.update((current) => Object.fromEntries(Object.entries(current).filter(([id]) => ids.has(id))));
+        this.loading = merge(
+            ...documents.map((document) =>
                 this.resolve(document).pipe(
                     map((url) => [document.id, url] as const),
                     catchError(() => of([document.id, ''] as const))
                 )
             )
-        ).subscribe((entries) => this.urls.set(Object.fromEntries(entries)));
+        ).subscribe(([id, url]) => this.urls.update((current) => ({ ...current, [id]: url })));
     }
 
     /** L'URL courante si elle est encore valable, sinon une URL renouvelée (vide en cas d'échec). */
