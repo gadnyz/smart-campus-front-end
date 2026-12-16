@@ -17,6 +17,7 @@ const CHECK = process.argv.includes('--check');
 const VALIDATE = !process.argv.includes('--draft');
 const PROGRAM_CODE = { TC: 'FSI-TC', GL: 'FSI-GL', SI: 'FSI-SI', IA: 'FSI-IA' };
 const ACADEMIC_YEAR = '2026-2027';
+const SESSION_TYPES = ['LECTURE', 'PRACTICAL_WORK', 'EXAM', 'TEST'];
 
 const clean = (v) => (v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 function readCsv(file) {
@@ -74,6 +75,8 @@ async function main() {
         if (!ecs.some((e) => e.code_ec === s.code_ec)) errors.push(`${s.file} ${s.date} : EC inconnue ${s.code_ec}`);
         if (!teachers.some((t) => t.id_enseignant === s.id_enseignant)) errors.push(`${s.file} ${s.date} : enseignant inconnu ${s.id_enseignant}`);
         if (s.debut >= s.fin) errors.push(`${s.file} ${s.date} : début >= fin`);
+        if (s.type && !SESSION_TYPES.includes(s.type)) errors.push(`${s.file} ${s.date} : type inconnu « ${s.type} » (${SESSION_TYPES.join(', ')})`);
+        if ((s.note || '').length > 500) errors.push(`${s.file} ${s.date} : note de plus de 500 caractères`);
     }
     if (errors.length) throw new Error(`Données invalides :\n - ${errors.join('\n - ')}`);
     log('données', `${rooms.length} salles, ${sessions.length} séances`);
@@ -167,7 +170,10 @@ async function main() {
                 date: s.date, start_hour: hms(s.debut), end_hour: hms(s.fin),
                 room_id: roomId[s.salle_source.toUpperCase()],
                 course_assignment_id: await assignmentFor(s.code_ec, s.id_enseignant),
-                session_type: 'LECTURE', // la colonne « remarque » est interne : jamais envoyée comme note visible
+                // Colonnes facultatives : « type » (LECTURE par défaut) et « note » (visible dans l'horaire).
+                // La colonne « remarque » reste interne : jamais envoyée.
+                session_type: s.type || 'LECTURE',
+                ...(s.note ? { note: s.note } : {}),
                 shared_with_program_level_ids: s.partage_avec ? s.partage_avec.split('|').map((k) => promo(k).pl.id) : []
             });
         }

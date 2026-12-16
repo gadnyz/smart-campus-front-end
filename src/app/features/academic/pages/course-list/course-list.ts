@@ -21,11 +21,9 @@ import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subto
 import { DetailNavigationService } from '@/app/shared/navigation/detail-navigation.service';
 import { AcademicPermission } from '../../permissions/permission.model';
 import { Course } from '../../models/course.model';
-import { CourseUnit, UE_BLOC_OPTIONS } from '../../models/course-unit.model';
 import { Faculty } from '../../models/faculty.model';
 import { Program } from '../../models/program.model';
 import { CourseService } from '../../services/course.service';
-import { CourseUnitService } from '../../services/course-unit.service';
 import { FacultyService } from '../../services/faculty.service';
 import { ProgramService } from '../../services/program.service';
 import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
@@ -35,7 +33,6 @@ import { DataFilter } from '@/app/shared/data-table/data-filter/data-filter';
 import { TableToolbar } from '@/app/shared/data-table/table-toolbar/table-toolbar';
 import { listState } from '@/app/shared/data-table/list-state';
 import { resetPageOnChange } from '@/app/shared/data-table/reset-page';
-import { catchError, map, of, switchMap } from 'rxjs';
 
 /** Les colonnes des cours : affichage, recherche, filtres, impression et export. */
 export const COURSE_COLUMNS: ColumnDef<Course>[] = [
@@ -72,7 +69,6 @@ export const COURSE_COLUMNS: ColumnDef<Course>[] = [
 })
 export class CourseListPage implements OnInit {
     private readonly courseService = inject(CourseService);
-    private readonly courseUnitService = inject(CourseUnitService);
     private readonly facultyService = inject(FacultyService);
     private readonly programService = inject(ProgramService);
     private readonly router = inject(Router);
@@ -88,11 +84,9 @@ export class CourseListPage implements OnInit {
     private readonly table = viewChild(Table);
     readonly faculties = signal<Faculty[]>([]);
     readonly programs = signal<Program[]>([]);
-    readonly units = signal<CourseUnit[]>([]);
     readonly selectedFacultyId = signal<string | null>(null);
     readonly selectedProgramId = signal<string | null>(null);
     readonly selectedProgramLevelId = signal<string | null>(null);
-    readonly formProgramId = signal<string | null>(null);
     readonly scopedFacultyId = signal<string | null>(null);
     readonly loading = signal(false);
     readonly saving = signal(false);
@@ -118,24 +112,12 @@ export class CourseListPage implements OnInit {
 
     readonly programLevelOptions = computed(() => this.toLevelOptions(this.selectedProgramId()));
 
-    readonly dialogProgramLevelOptions = computed(() => this.toLevelOptions(this.formProgramId()));
-
-    readonly unitOptions = computed(() =>
-        this.units().map((unit) => ({
-            label: `${unit.code} — ${this.blocLabel(unit.knowledge_skills_bloc)}`,
-            value: unit.id
-        }))
-    );
-
     /**
-     * Le cours entre au catalogue de la faculté. Promotion et UE sont facultatives : choisies,
-     * le cours est aussitôt rattaché à l'UE pour cette promotion, avec ses crédits par défaut.
+     * Les seuls champs de `POST /courses` : le cours entre au catalogue de la faculté. Son
+     * rattachement à une UE se fait depuis la fiche de l'UE.
      */
     readonly form = this.fb.nonNullable.group({
         faculty_id: [null as string | null, Validators.required],
-        program_id: [null as string | null],
-        program_level_id: [null as string | null],
-        course_unit_id: [null as string | null],
         code: ['', Validators.required],
         name: ['', Validators.required],
         description: ['', Validators.required],
@@ -167,29 +149,6 @@ export class CourseListPage implements OnInit {
     }
 
     ngOnInit(): void {
-        this.form.controls.faculty_id.valueChanges.subscribe((facultyId) => {
-            this.form.controls.program_id.setValue(null);
-            this.form.controls.program_level_id.setValue(null);
-            this.form.controls.course_unit_id.setValue(null);
-            this.formProgramId.set(null);
-            this.units.set([]);
-            this.loadPrograms(facultyId);
-        });
-        this.form.controls.program_id.valueChanges.subscribe((programId) => {
-            this.form.controls.program_level_id.setValue(null);
-            this.form.controls.course_unit_id.setValue(null);
-            this.formProgramId.set(programId);
-            this.units.set([]);
-        });
-        this.form.controls.program_level_id.valueChanges.subscribe((programLevelId) => {
-            this.form.controls.course_unit_id.setValue(null);
-            if (programLevelId) {
-                this.loadUnits(programLevelId);
-            } else {
-                this.units.set([]);
-            }
-        });
-
         const locked = this.facultyScope.scopedIdFor('academic:course:read');
         if (locked) {
             this.scopedFacultyId.set(locked);
@@ -246,15 +205,9 @@ export class CourseListPage implements OnInit {
     }
 
     openCreateDialog(): void {
-        const facultyId = this.scopedFacultyId() ?? this.selectedFacultyId();
-        const programId = this.selectedProgramId();
-        const programLevelId = this.selectedProgramLevelId();
         this.form.reset(
             {
-                faculty_id: facultyId,
-                program_id: programId,
-                program_level_id: programLevelId,
-                course_unit_id: null,
+                faculty_id: this.scopedFacultyId() ?? this.selectedFacultyId(),
                 code: '',
                 name: '',
                 description: '',
@@ -262,14 +215,6 @@ export class CourseListPage implements OnInit {
             },
             { emitEvent: false }
         );
-        this.formProgramId.set(programId);
-        this.units.set([]);
-        if (facultyId) {
-            this.loadPrograms(facultyId);
-        }
-        if (programLevelId) {
-            this.loadUnits(programLevelId);
-        }
         this.dialogVisible.set(true);
     }
 
@@ -284,8 +229,6 @@ export class CourseListPage implements OnInit {
         }
 
         const raw = this.form.getRawValue();
-        const programLevelId = raw.program_level_id;
-        const unitId = raw.course_unit_id;
         this.saving.set(true);
         this.courseService
             .create({
@@ -295,30 +238,12 @@ export class CourseListPage implements OnInit {
                 credits: raw.credits,
                 faculty_id: raw.faculty_id as string
             })
-            .pipe(
-                switchMap((course) =>
-                    programLevelId && unitId
-                        ? this.courseUnitService.attachCourse(unitId, programLevelId, { course_id: course.id }).pipe(
-                              map(() => ({ course, attached: true })),
-                              // Le cours existe : seul le rattachement a échoué, à refaire depuis la fiche de l'UE.
-                              catchError((error: HttpErrorResponse) => {
-                                  this.showError(apiErrorMessage(error, `Cours ${course.code} créé, mais non rattaché à l’UE : rattachez-le depuis la fiche de l’UE.`));
-                                  return of({ course, attached: false });
-                              })
-                          )
-                        : of({ course, attached: false })
-                )
-            )
             .subscribe({
-                next: ({ course, attached }) => {
+                next: (course) => {
                     this.saving.set(false);
                     this.dialogVisible.set(false);
-                    if (attached) {
-                        this.selectedProgramId.set(raw.program_id);
-                        this.selectedProgramLevelId.set(programLevelId);
-                    }
                     this.load();
-                    this.showSuccess(attached ? `Cours ${course.code} créé et rattaché à l’UE.` : `Cours ${course.code} créé.`);
+                    this.showSuccess(`Cours ${course.code} créé.`);
                 },
                 error: (error: HttpErrorResponse) => {
                     this.saving.set(false);
@@ -334,10 +259,6 @@ export class CourseListPage implements OnInit {
             label: levelLabel(item.level),
             value: item.id
         }));
-    }
-
-    private blocLabel(bloc: string): string {
-        return UE_BLOC_OPTIONS.find((item) => item.value === bloc)?.label ?? bloc;
     }
 
     private loadPrograms(facultyId: string | null): void {
@@ -401,13 +322,6 @@ export class CourseListPage implements OnInit {
         this.courses.set([]);
         this.loading.set(false);
         this.showError(apiErrorMessage(error, 'Impossible de charger les cours.'));
-    }
-
-    private loadUnits(programLevelId: string): void {
-        this.courseUnitService.getByProgramLevel(programLevelId).subscribe({
-            next: (units) => this.units.set(units),
-            error: () => this.units.set([])
-        });
     }
 
     private showSuccess(detail: string): void {

@@ -7,3 +7,7 @@ ATELIER GENIE ELECT.;Bâtiment UNH 2;60;LABORATORY;Capacité provisoire
 LOCAL 7;Bâtiment UNH 2;60;NORMAL;Capacité provisoire
 A POURVOIR;Campus UNH;60;NORMAL;Salle provisoire : séance sans salle attribuée
 A MODIFIER;Campus UNH;60;NORMAL;Salle provisoire : salle à changer
+LABORATOIRE CISCO;Campus UNH;60;LABORATORY;Capacité et lieu provisoires, écrit « LABORATORIE CISCO » sur l'horaire L4 IA du 14/12/2026
+ROTONDE;Campus UNH;60;NORMAL;Capacité et lieu provisoires
+SIC3 AMPHI;Campus UNH;60;NORMAL;Capacité et lieu provisoires
+TP;Campus UNH;60;NORMAL;Salle provisoire : nom « TP » repris tel quel de l'horaire L1 du 14/12/2026, salle réelle à préciser

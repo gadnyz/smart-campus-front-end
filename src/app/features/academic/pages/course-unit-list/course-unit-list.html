@@ -92,24 +92,9 @@
             <label for="ue-code" class="block text-sm text-color-secondary mb-1">Code</label>
             <input pInputText id="ue-code" formControlName="code" placeholder="UE-INFO-01" class="w-full" />
         </div>
-        @if (!editingId()) {
-        <p class="text-sm text-color-secondary m-0">
-            Facultatif : inscrivez aussitôt l’UE dans une promotion. Vous pourrez l’inscrire dans d’autres depuis sa fiche.
-        </p>
+        @if (editingInPromotion()) {
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Programme</label>
-            <p-select formControlName="program_id" [options]="programOptions()" optionLabel="label" optionValue="value"
-                [showClear]="true" appendTo="body" class="w-full" />
-        </div>
-        <div>
-            <label class="block text-sm text-color-secondary mb-1">Niveau</label>
-            <p-select formControlName="program_level_id" [options]="dialogProgramLevelOptions()" optionLabel="label"
-                optionValue="value" [showClear]="true" appendTo="body" class="w-full" />
-        </div>
-        }
-        @if (blocRequired()) {
-        <div>
-            <label class="block text-sm text-color-secondary mb-1">Bloc{{ editingId() ? ' dans cette promotion' : '' }}</label>
+            <label class="block text-sm text-color-secondary mb-1">Bloc dans cette promotion</label>
             <p-select formControlName="knowledge_skills_bloc" [options]="blocOptions" optionLabel="label"
                 optionValue="value" appendTo="body" class="w-full" />
         </div>
