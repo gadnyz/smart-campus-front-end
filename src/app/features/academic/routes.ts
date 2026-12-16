@@ -98,7 +98,9 @@ export default [
         canActivate: [permissionGuard],
         data: {
             permissions: AcademicManage.Professor,
-            mode: 'any'
+            mode: 'any',
+            // Le back refuse les professeurs aux étudiants, malgré leur droit `professor:read:faculty`.
+            hiddenWhenPermissions: [AcademicPermission.StudentReadOwn]
         }
     },
     {
@@ -107,7 +109,9 @@ export default [
         canActivate: [permissionGuard],
         data: {
             permissions: [...AcademicManage.Professor, AcademicPermission.ProfessorReadOwn],
-            mode: 'any'
+            mode: 'any',
+            // Le back refuse les professeurs aux étudiants, malgré leur droit `professor:read:faculty`.
+            hiddenWhenPermissions: [AcademicPermission.StudentReadOwn]
         }
     },
     {

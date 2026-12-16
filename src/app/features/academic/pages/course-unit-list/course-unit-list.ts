@@ -16,8 +16,8 @@ import { Table, TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
-import { CourseUnit, KnowledgeSkillsBloc, UE_BLOC_OPTIONS } from '../../models/course-unit.model';
-import { Observable, map, of, switchMap } from 'rxjs';
+import { CourseUnit, CourseUnitDetail, KnowledgeSkillsBloc, UE_BLOC_OPTIONS, blocLabel } from '../../models/course-unit.model';
+import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { Faculty } from '../../models/faculty.model';
 import { Program } from '../../models/program.model';
 import { CourseUnitService } from '../../services/course-unit.service';
@@ -25,6 +25,21 @@ import { FacultyService } from '../../services/faculty.service';
 import { ProgramService } from '../../services/program.service';
 import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
 import { levelLabel } from '../../utils/promotion-label';
+
+/**
+ * Une ligne de la liste : une UE du catalogue de la faculté, ou une UE du curriculum de la
+ * promotion choisie (avec alors son bloc, ses cours et leurs crédits dans cette promotion).
+ */
+export interface CourseUnitRow {
+    id: string;
+    code: string;
+    /** Promotions où l'UE est inscrite, en clair ; mode catalogue. */
+    promotions: string;
+    /** Mode promotion. */
+    bloc: KnowledgeSkillsBloc | null;
+    courseCount: number | null;
+    credits: number | null;
+}
 
 @Component({
     selector: 'app-course-unit-list',
@@ -58,7 +73,7 @@ export class CourseUnitListPage implements OnInit {
     private readonly facultyScope = inject(FacultyScopeService);
     readonly facultyLocked = computed(() => this.facultyScope.isScopedFor('academic:course-unit:read'));
 
-    readonly units = signal<CourseUnit[]>([]);
+    readonly units = signal<CourseUnitRow[]>([]);
     readonly faculties = signal<Faculty[]>([]);
     readonly programs = signal<Program[]>([]);
     readonly selectedFacultyId = signal<string | null>(null);
@@ -81,6 +96,14 @@ export class CourseUnitListPage implements OnInit {
 
     readonly dialogTitle = computed(() => (this.editingId() ? 'Modifier l’UE' : 'Nouvelle UE'));
 
+    /** Liste par promotion (bloc, cours, crédits) dès qu'un niveau est choisi ; sinon catalogue. */
+    readonly promotionMode = computed(() => !!this.selectedProgramLevelId());
+
+    readonly emptyMessage = computed(() => (this.selectedFacultyId() ? 'Aucune UE.' : 'Choisissez une faculté.'));
+
+    /** En modification, le bloc ne se change que pour la promotion affichée. */
+    readonly editingInPromotion = computed(() => !!this.editingId() && this.promotionMode());
+
     readonly facultyOptions = computed(() =>
         this.faculties().map((faculty) => ({
             label: `${faculty.name}`,
@@ -99,13 +122,19 @@ export class CourseUnitListPage implements OnInit {
 
     readonly dialogProgramLevelOptions = computed(() => this.toLevelOptions(this.formProgramId()));
 
+    /**
+     * L'UE entre au catalogue de la faculté. La promotion est facultative : choisie, l'UE y est
+     * aussitôt inscrite avec son bloc (obligatoire alors).
+     */
     readonly form = this.fb.nonNullable.group({
         faculty_id: [null as string | null, Validators.required],
-        program_id: [null as string | null, Validators.required],
-        program_level_id: [null as string | null, Validators.required],
+        program_id: [null as string | null],
+        program_level_id: [null as string | null],
         code: ['', Validators.required],
-        knowledge_skills_bloc: [null as KnowledgeSkillsBloc | null, Validators.required]
+        knowledge_skills_bloc: [null as KnowledgeSkillsBloc | null]
     });
+
+    readonly blocRequired = signal(false);
 
     readonly actions = computed<SubtopbarAction[]>(() => [
         {
@@ -129,6 +158,7 @@ export class CourseUnitListPage implements OnInit {
             this.form.controls.program_level_id.setValue(null);
             this.formProgramId.set(programId);
         });
+        this.form.controls.program_level_id.valueChanges.subscribe((programLevelId) => this.syncBlocValidator(programLevelId));
 
         const locked = this.facultyScope.scopedIdFor('academic:course-unit:read');
         if (locked) {
@@ -139,8 +169,7 @@ export class CourseUnitListPage implements OnInit {
                 next: (faculty) => this.faculties.set([faculty]),
                 error: () => void this.router.navigate(['/notfound'])
             });
-            this.loadPrograms(locked);
-            this.load();
+            this.loadPrograms(locked, () => this.load());
             return;
         }
 
@@ -152,6 +181,13 @@ export class CourseUnitListPage implements OnInit {
         if (working) {
             this.onFacultyFilterChange(working);
         }
+    }
+
+    private syncBlocValidator(programLevelId: string | null): void {
+        const required = !!programLevelId || this.editingInPromotion();
+        this.blocRequired.set(required);
+        this.form.controls.knowledge_skills_bloc.setValidators(required ? Validators.required : null);
+        this.form.controls.knowledge_skills_bloc.updateValueAndValidity({ emitEvent: false });
     }
 
     onGlobalFilter(table: Table, event: Event): void {
@@ -166,13 +202,13 @@ export class CourseUnitListPage implements OnInit {
         this.selectedProgramId.set(null);
         this.selectedProgramLevelId.set(null);
         this.units.set([]);
-        this.loadPrograms(facultyId);
+        this.loadPrograms(facultyId, () => this.load());
     }
 
     onProgramFilterChange(programId: string | null): void {
         this.selectedProgramId.set(programId);
         this.selectedProgramLevelId.set(null);
-        this.units.set([]);
+        this.load();
     }
 
     onProgramLevelFilterChange(programLevelId: string | null): void {
@@ -180,8 +216,9 @@ export class CourseUnitListPage implements OnInit {
         this.load();
     }
 
-    openDetail(unit: CourseUnit): void {
-        void this.router.navigate(['/academic/course-units', unit.id]);
+    openDetail(unit: CourseUnitRow): void {
+        const promotion = this.selectedProgramLevelId();
+        void this.router.navigate(['/academic/course-units', unit.id], promotion ? { queryParams: { promotion } } : {});
     }
 
     openCreateDialog(): void {
@@ -201,27 +238,29 @@ export class CourseUnitListPage implements OnInit {
             { emitEvent: false }
         );
         this.formProgramId.set(programId);
+        this.syncBlocValidator(this.selectedProgramLevelId());
         if (facultyId) {
             this.loadPrograms(facultyId);
         }
         this.dialogVisible.set(true);
     }
 
-    openEditDialog(unit: CourseUnit): void {
+    openEditDialog(unit: CourseUnitRow): void {
         const facultyId = this.selectedFacultyId();
         const programId = this.selectedProgramId();
         this.editingId.set(unit.id);
-        this.editingBloc = unit.knowledge_skills_bloc;
+        this.editingBloc = unit.bloc;
         this.form.reset(
             {
                 faculty_id: facultyId,
                 program_id: programId,
-                program_level_id: unit.program_level_id,
+                program_level_id: this.selectedProgramLevelId(),
                 code: unit.code,
-                knowledge_skills_bloc: unit.knowledge_skills_bloc
+                knowledge_skills_bloc: unit.bloc
             },
             { emitEvent: false }
         );
+        this.syncBlocValidator(this.selectedProgramLevelId());
         this.formProgramId.set(programId);
         if (facultyId) {
             this.loadPrograms(facultyId);
@@ -247,31 +286,47 @@ export class CourseUnitListPage implements OnInit {
 
         const raw = this.form.getRawValue();
         const code = raw.code.trim();
-        const bloc = raw.knowledge_skills_bloc as KnowledgeSkillsBloc;
-        const programLevelId = raw.program_level_id as string;
+        const bloc = raw.knowledge_skills_bloc;
+        const programLevelId = raw.program_level_id;
+        const facultyId = raw.faculty_id as string;
         const editingId = this.editingId();
         this.saving.set(true);
 
-        const request$: Observable<{ code: string }> = editingId
-            ? this.courseUnitService
-                  .update(editingId, { code })
-                  .pipe(
-                      switchMap((unit) =>
-                          bloc === this.editingBloc ? of(unit) : this.courseUnitService.changeBloc(editingId, programLevelId, bloc).pipe(map(() => unit))
-                      )
+        const request$: Observable<{ code: string; enrolled: boolean }> = editingId
+            ? this.courseUnitService.update(editingId, { code }).pipe(
+                  switchMap((unit) =>
+                      !programLevelId || !bloc || bloc === this.editingBloc
+                          ? of({ code: unit.code, enrolled: false })
+                          : this.courseUnitService.changeBloc(editingId, programLevelId, bloc).pipe(map(() => ({ code: unit.code, enrolled: false })))
                   )
-            : this.courseUnitService.create({ code, knowledge_skills_bloc: bloc, program_level_ids: [programLevelId] });
+              )
+            : this.courseUnitService.create({ code, faculty_id: facultyId }).pipe(
+                  switchMap((unit) =>
+                      programLevelId && bloc
+                          ? this.courseUnitService.addToCurriculum(unit.id, programLevelId, bloc).pipe(
+                                map(() => ({ code: unit.code, enrolled: true })),
+                                // L'UE existe : seule l'inscription a échoué, à refaire depuis sa fiche.
+                                catchError((error: HttpErrorResponse) => {
+                                    this.showError(apiErrorMessage(error, `UE ${unit.code} créée, mais non inscrite dans la promotion : inscrivez-la depuis sa fiche.`));
+                                    return of({ code: unit.code, enrolled: false });
+                                })
+                            )
+                          : of({ code: unit.code, enrolled: false })
+                  )
+              );
 
         request$.subscribe({
-            next: (unit) => {
+            next: (result) => {
                 this.saving.set(false);
                 this.dialogVisible.set(false);
                 this.editingId.set(null);
                 this.enablePlacement();
-                this.selectedProgramId.set(raw.program_id);
-                this.selectedProgramLevelId.set(programLevelId);
+                if (!editingId && result.enrolled) {
+                    this.selectedProgramId.set(raw.program_id);
+                    this.selectedProgramLevelId.set(programLevelId);
+                }
                 this.load();
-                this.showSuccess(editingId ? `UE ${unit.code} modifiée.` : `UE ${unit.code} créée.`);
+                this.showSuccess(editingId ? `UE ${result.code} modifiée.` : `UE ${result.code} créée.`);
             },
             error: (error: HttpErrorResponse) => {
                 this.saving.set(false);
@@ -288,8 +343,8 @@ export class CourseUnitListPage implements OnInit {
         this.form.controls.program_level_id.enable({ emitEvent: false });
     }
 
-    blocLabel(bloc: string): string {
-        return this.blocOptions.find((item) => item.value === bloc)?.label ?? bloc;
+    blocLabel(bloc: string | null): string {
+        return blocLabel(bloc);
     }
 
     private toLevelOptions(programId: string | null): { label: string; value: string }[] {
@@ -301,28 +356,73 @@ export class CourseUnitListPage implements OnInit {
         }));
     }
 
-    private loadPrograms(facultyId: string | null): void {
+    private loadPrograms(facultyId: string | null, then?: () => void): void {
         if (!facultyId) {
             this.programs.set([]);
+            then?.();
             return;
         }
 
         this.programService.getByFaculty(facultyId).subscribe({
-            next: (programs) => this.programs.set(programs),
-            error: () => this.programs.set([])
+            next: (programs) => {
+                this.programs.set(programs);
+                then?.();
+            },
+            error: () => {
+                this.programs.set([]);
+                then?.();
+            }
         });
+    }
+
+    /** « Programme L1 » pour chaque promotion de la faculté. */
+    private promotionLabels(): Map<string, string> {
+        const labels = new Map<string, string>();
+        for (const program of this.programs()) {
+            for (const level of program.levels ?? []) {
+                labels.set(level.id, `${program.name} ${levelLabel(level.level)}`);
+            }
+        }
+        return labels;
+    }
+
+    private toCatalogueRow(unit: CourseUnitDetail, labels: Map<string, string>): CourseUnitRow {
+        const promotions = (unit.curriculum ?? []).map((entry) => labels.get(entry.program_level_id) ?? '').filter(Boolean);
+        return { id: unit.id, code: unit.code, promotions: promotions.sort().join(', '), bloc: null, courseCount: null, credits: null };
+    }
+
+    private toPromotionRow(unit: CourseUnit): CourseUnitRow {
+        const courses = unit.courses ?? [];
+        return {
+            id: unit.id,
+            code: unit.code,
+            promotions: '',
+            bloc: unit.knowledge_skills_bloc,
+            courseCount: courses.length,
+            credits: courses.reduce((total, course) => total + (course.credits ?? 0), 0)
+        };
     }
 
     private load(): void {
         const programLevelId = this.selectedProgramLevelId();
+        const facultyId = this.selectedFacultyId();
 
-        if (!programLevelId) {
+        if (!programLevelId && !facultyId) {
             this.units.set([]);
             return;
         }
 
+        const rows$: Observable<CourseUnitRow[]> = programLevelId
+            ? this.courseUnitService.getByProgramLevel(programLevelId).pipe(map((units) => units.map((unit) => this.toPromotionRow(unit))))
+            : this.courseUnitService.getCatalogue(facultyId as string).pipe(
+                  map((units) => {
+                      const labels = this.promotionLabels();
+                      return units.map((unit) => this.toCatalogueRow(unit, labels));
+                  })
+              );
+
         this.loading.set(true);
-        this.courseUnitService.getByProgramLevel(programLevelId).subscribe({
+        rows$.subscribe({
             next: (units) => {
                 this.units.set([...units].sort((a, b) => a.code.localeCompare(b.code)));
                 this.loading.set(false);

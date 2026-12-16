@@ -147,6 +147,34 @@ describe('CourseUnitDetailPage', () => {
         expect(component.curriculum()).toEqual([]);
     });
 
+    it('charge les cours de la première promotion, puis ceux de la promotion choisie', async () => {
+        unitService.getById.and.returnValue(
+            of({
+                ...structuredClone(unit),
+                curriculum: [
+                    { program_level_id: 'pl-1', knowledge_skills_bloc: 'FONDAMENTAL' },
+                    { program_level_id: 'pl-2', knowledge_skills_bloc: 'DEVELOPMENT' }
+                ]
+            })
+        );
+        await create();
+        expect(component.selectedPromotionId()).toBe('pl-1');
+        expect(unitService.getCourses).toHaveBeenCalledWith('u-1', 'pl-1');
+        expect(component.totalCredits()).toBe(3);
+
+        unitService.getCourses.and.returnValue(of([]));
+        component.selectPromotion('pl-2');
+        expect(unitService.getCourses).toHaveBeenCalledWith('u-1', 'pl-2');
+        expect(component.courses()).toEqual([]);
+    });
+
+    it('sans promotion, ne charge aucun cours', async () => {
+        unitService.getById.and.returnValue(of({ ...structuredClone(unit), curriculum: [] }));
+        await create();
+        expect(component.selectedPromotionId()).toBeNull();
+        expect(unitService.getCourses).not.toHaveBeenCalled();
+    });
+
     it('rattache un cours de la faculté, avec ou sans crédits propres', async () => {
         await create();
         component.openAttach();
@@ -157,20 +185,20 @@ describe('CourseUnitDetailPage', () => {
         expect(component.defaultCredits()).toBe(4);
         unitService.attachCourse.and.returnValue(of({ course_id: 'c-2', code: 'RES-201', name: 'Réseaux', credits: 4 }));
         component.submitAttach();
-        expect(unitService.attachCourse).toHaveBeenCalledWith('u-1', { course_id: 'c-2' });
+        expect(unitService.attachCourse).toHaveBeenCalledWith('u-1', 'pl-1', { course_id: 'c-2' });
         expect(component.courses().map((course) => course.code)).toEqual(['ALG-101', 'RES-201']);
         expect(component.attachOptions()).toEqual([]);
 
         component.attachForm.setValue({ course_id: 'c-2', credits: 2 });
         component.submitAttach();
-        expect(unitService.attachCourse).toHaveBeenCalledWith('u-1', { course_id: 'c-2', credits: 2 });
+        expect(unitService.attachCourse).toHaveBeenCalledWith('u-1', 'pl-1', { course_id: 'c-2', credits: 2 });
     });
 
     it('détache un cours après confirmation', async () => {
         await create();
         unitService.detachCourse.and.returnValue(of(undefined));
         component.confirmDetach(component.courses()[0]);
-        expect(unitService.detachCourse).toHaveBeenCalledWith('u-1', 'c-1');
+        expect(unitService.detachCourse).toHaveBeenCalledWith('u-1', 'pl-1', 'c-1');
         expect(component.courses()).toEqual([]);
     });
 

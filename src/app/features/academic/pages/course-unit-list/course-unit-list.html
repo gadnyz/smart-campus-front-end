@@ -4,7 +4,7 @@
 
 <div class="card">
     <p-table styleClass="stack-table" #dt [value]="units()" [loading]="loading()" [paginator]="true" [rows]="10"
-        [rowsPerPageOptions]="[10, 20, 50]" [globalFilterFields]="['code']" [rowHover]="true" dataKey="id"
+        [rowsPerPageOptions]="[10, 20, 50]" [globalFilterFields]="['code', 'promotions']" [rowHover]="true" dataKey="id"
         responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} UE"
         [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
         <ng-template pTemplate="caption">
@@ -22,12 +22,12 @@
 
                     <p-select [options]="programOptions()" optionLabel="label" optionValue="value"
                         [ngModel]="selectedProgramId()" (ngModelChange)="onProgramFilterChange($event)"
-                        placeholder="Programme" appendTo="body" class="w-full md:w-14rem"
-                        [disabled]="!selectedFacultyId()" />
+                        placeholder="Programme" [showClear]="true" appendTo="body" class="w-full md:w-14rem"
+                        [disabled]="!selectedFacultyId()" ariaLabel="Filtrer par programme" />
                     <p-select [options]="programLevelOptions()" optionLabel="label" optionValue="value"
                         [ngModel]="selectedProgramLevelId()" (ngModelChange)="onProgramLevelFilterChange($event)"
-                        placeholder="Niveau" appendTo="body" class="w-full md:w-12rem"
-                        [disabled]="!selectedProgramId()" />
+                        placeholder="Niveau" [showClear]="true" appendTo="body" class="w-full md:w-12rem"
+                        [disabled]="!selectedProgramId()" ariaLabel="Filtrer par niveau" />
                     <p-iconfield>
                         <p-inputicon styleClass="pi pi-search" />
                         <input pInputText type="text" placeholder="Rechercher..." (input)="onGlobalFilter(dt, $event)" />
@@ -38,14 +38,26 @@
         <ng-template pTemplate="header">
             <tr>
                 <th pSortableColumn="code">Code <p-sortIcon field="code" /></th>
+                @if (promotionMode()) {
                 <th>Bloc</th>
+                <th pSortableColumn="courseCount">Cours <p-sortIcon field="courseCount" /></th>
+                <th pSortableColumn="credits">Crédits <p-sortIcon field="credits" /></th>
+                } @else {
+                <th>Promotions</th>
+                }
                 <th style="width: 10rem">Actions</th>
             </tr>
         </ng-template>
         <ng-template pTemplate="body" let-unit>
             <tr>
                 <td data-label="Code">{{ unit.code }}</td>
-                <td data-label="Bloc">{{ blocLabel(unit.knowledge_skills_bloc) }}</td>
+                @if (promotionMode()) {
+                <td data-label="Bloc">{{ blocLabel(unit.bloc) }}</td>
+                <td data-label="Cours">{{ unit.courseCount }}</td>
+                <td data-label="Crédits">{{ unit.credits }}</td>
+                } @else {
+                <td data-label="Promotions">{{ unit.promotions || 'Aucune promotion' }}</td>
+                }
                 <td class="stack-actions">
                     <div class="flex gap-2">
                         <button pButton type="button" icon="pi pi-arrow-right" rounded outlined
@@ -60,7 +72,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="3">{{ selectedProgramLevelId() ? 'Aucune UE.' : 'Choisissez un niveau de programme.' }}</td>
+                <td [attr.colspan]="promotionMode() ? 5 : 3">{{ emptyMessage() }}</td>
             </tr>
         </ng-template>
     </p-table>
@@ -77,24 +89,31 @@
         </div>
         }
         <div>
+            <label for="ue-code" class="block text-sm text-color-secondary mb-1">Code</label>
+            <input pInputText id="ue-code" formControlName="code" placeholder="UE-INFO-01" class="w-full" />
+        </div>
+        @if (!editingId()) {
+        <p class="text-sm text-color-secondary m-0">
+            Facultatif : inscrivez aussitôt l’UE dans une promotion. Vous pourrez l’inscrire dans d’autres depuis sa fiche.
+        </p>
+        <div>
             <label class="block text-sm text-color-secondary mb-1">Programme</label>
             <p-select formControlName="program_id" [options]="programOptions()" optionLabel="label" optionValue="value"
-                appendTo="body" class="w-full" />
+                [showClear]="true" appendTo="body" class="w-full" />
         </div>
         <div>
             <label class="block text-sm text-color-secondary mb-1">Niveau</label>
             <p-select formControlName="program_level_id" [options]="dialogProgramLevelOptions()" optionLabel="label"
-                optionValue="value" appendTo="body" class="w-full" />
+                optionValue="value" [showClear]="true" appendTo="body" class="w-full" />
         </div>
+        }
+        @if (blocRequired()) {
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Code</label>
-            <input pInputText formControlName="code" placeholder="UE-INFO-01" class="w-full" />
-        </div>
-        <div>
-            <label class="block text-sm text-color-secondary mb-1">Bloc</label>
+            <label class="block text-sm text-color-secondary mb-1">Bloc{{ editingId() ? ' dans cette promotion' : '' }}</label>
             <p-select formControlName="knowledge_skills_bloc" [options]="blocOptions" optionLabel="label"
                 optionValue="value" appendTo="body" class="w-full" />
         </div>
+        }
         <div class="flex justify-end gap-2">
             <button pButton type="button" label="Annuler" severity="secondary" outlined
                 (click)="closeDialog()"></button>

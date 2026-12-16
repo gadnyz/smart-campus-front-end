@@ -8,6 +8,7 @@ import { switchMap, map, of, finalize } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { FileUploadModule } from 'primeng/fileupload';
 import { InputTextModule } from 'primeng/inputtext';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { TagModule } from 'primeng/tag';
 import { FileSelectEvent } from 'primeng/types/fileupload';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
@@ -19,6 +20,7 @@ import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { PasswordModule } from 'primeng/password';
 import { getUserInitial, resolveAvatarUrl } from '@/app/shared/utils/avatar-url';
+import { AVATAR_UPLOAD_POLICY, FileUploadService, UploadRejection, checkUploadFile, uploadExtension } from '@/app/shared/upload';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { IdentityPermission } from '../../../permissions/permission.model';
 import { ProfileLabelPipe } from '../../../models/profile-label';
@@ -26,7 +28,7 @@ import { ProfileLabelPipe } from '../../../models/profile-label';
 @Component({
     selector: 'app-user-profile',
     standalone: true,
-    imports: [CommonModule, ProfileLabelPipe, ReactiveFormsModule, ButtonModule, FileUploadModule, InputTextModule, PasswordModule, ToastModule, TagModule, ContentSubtopbar],
+    imports: [CommonModule, ProfileLabelPipe, ReactiveFormsModule, ButtonModule, FileUploadModule, InputTextModule, PasswordModule, ProgressBarModule, ToastModule, TagModule, ContentSubtopbar],
     providers: [MessageService],
     templateUrl: './user-profile.html',
     styleUrl: './user-profile.scss'
@@ -34,12 +36,15 @@ import { ProfileLabelPipe } from '../../../models/profile-label';
 export class UserProfile implements OnInit, OnDestroy {
     @ViewChild('avatarInput') avatarInput?: ElementRef<HTMLInputElement>;
     readonly avatarLoadFailed = signal(false);
+    /** Avancement de l'envoi de la photo (0 à 100), `null` hors envoi. */
+    readonly avatarUploadPercent = signal<number | null>(null);
     private readonly messageService = inject(MessageService);
     private readonly location = inject(Location);
     private readonly router = inject(Router);
     private readonly fb = inject(FormBuilder);
     private readonly authService = inject(AuthService);
     private readonly usersService = inject(UsersService);
+    private readonly fileUpload = inject(FileUploadService);
     /** Sans `identity:user:update:own`, le profil reste en lecture seule. */
     readonly canEdit = inject(PermissionService).hasPermission(IdentityPermission.UserUpdateOwn);
     private avatarPreviewObjectUrl: string | null = null;
@@ -313,6 +318,7 @@ export class UserProfile implements OnInit, OnDestroy {
                     this.form.disable();
                     this.clearAvatarSelection();
                     this.saving.set(false);
+                    this.avatarUploadPercent.set(null);
 
                     if (usernameChanged) {
                         this.showSuccess('Profil modifié avec succès. Reconnecte-toi pour continuer.');
@@ -327,8 +333,14 @@ export class UserProfile implements OnInit, OnDestroy {
 
                     this.showSuccess('Profil modifié avec succès.');
                 },
-                error: (error: HttpErrorResponse) => {
+                error: (error: HttpErrorResponse | UploadRejection) => {
                     this.saving.set(false);
+                    this.avatarUploadPercent.set(null);
+
+                    if (error instanceof UploadRejection) {
+                        this.showError(error.message);
+                        return;
+                    }
 
                     if (error.status === 400 && error.error?.invalid_fields) {
                         this.showError(apiErrorMessage(error, 'La requête contient des champs non valides.'));
@@ -362,15 +374,10 @@ export class UserProfile implements OnInit, OnDestroy {
     }
 
     private selectAvatarFile(file: File): void {
-        const allowedMimeTypes = ['image/png', 'image/jpeg'];
-        const allowedExtensions = ['.png', '.jpg'];
+        const refusal = checkUploadFile(file, AVATAR_UPLOAD_POLICY);
 
-        const fileName = file.name.toLowerCase();
-        const hasAllowedExtension = allowedExtensions.some((extension) => fileName.endsWith(extension));
-        const hasAllowedMimeType = allowedMimeTypes.includes(file.type);
-
-        if (!hasAllowedExtension || !hasAllowedMimeType) {
-            this.showWarning('Sélectionne uniquement une image PNG ou JPG.');
+        if (refusal) {
+            this.showWarning(refusal);
             return;
         }
 
@@ -424,38 +431,25 @@ export class UserProfile implements OnInit, OnDestroy {
         });
     }
 
+    /** Photo réduite à 512 px dans le navigateur, envoyée avec sa progression, puis confirmée. */
     private uploadAvatar(file: File) {
-        const extension = this.getFileExtension(file);
+        this.avatarUploadPercent.set(0);
 
-        return this.usersService.requestAvatarUploadUrl(extension).pipe(
-            switchMap((uploadData) =>
-                this.usersService.uploadAvatarFile(uploadData.upload_url, file).pipe(
-                    switchMap(() =>
-                        this.usersService.confirmAvatarUpload({
-                            object_path: uploadData.object_path
-                        })
+        return this.fileUpload.prepare(file, AVATAR_UPLOAD_POLICY).pipe(
+            switchMap((prepared) =>
+                this.usersService.requestAvatarUploadUrl(uploadExtension(prepared)).pipe(
+                    switchMap((uploadData) =>
+                        this.fileUpload.put(uploadData.upload_url, prepared, (percent) => this.avatarUploadPercent.set(percent)).pipe(
+                            switchMap(() =>
+                                this.usersService.confirmAvatarUpload({
+                                    object_path: uploadData.object_path
+                                })
+                            )
+                        )
                     )
                 )
             )
         );
-    }
-
-    private getFileExtension(file: File): string {
-        const extension = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase() : '';
-
-        if (extension) {
-            return extension;
-        }
-
-        if (file.type === 'image/png') {
-            return '.png';
-        }
-
-        if (file.type === 'image/jpeg') {
-            return '.jpg';
-        }
-
-        return '.jpg';
     }
 
     private clearAvatarSelection(): void {

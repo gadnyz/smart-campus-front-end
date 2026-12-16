@@ -213,54 +213,62 @@ async function seed() {
         const found = existingSemesters.find((x) => x.semester_order === s.semester_order);
         found ? keep('semestre', s.code, found) : await create('semestre', `${ACADEMIC_YEAR.label} ${s.code}`, '/api/v1/semesters', { ...s, academic_year_id: year.id });
     }
-    // UE (une seule fois, rattachée à tous les niveaux de programme de la maquette)
+    // UE : une seule fois au catalogue de la faculté, puis inscrite dans chaque niveau de programme
+    // de la maquette avec son bloc. Les cours d'une UE se rattachent ensuite par niveau de programme.
     const existingUe = {};
+    if (!isFake(faculty.id)) {
+        for (const u of await listAll(`/api/v1/course-units?faculty_id=${faculty.id}`)) existingUe[u.code.toUpperCase()] = { id: u.id, pls: new Map() };
+    }
+    /** Cours déjà rattachés, par UE et niveau de programme : `${ueId}|${plId}` -> Set(courseId). */
+    const attachedCourses = new Map();
     for (const plId of new Set(Object.values(programLevelId))) {
         if (isFake(plId)) continue;
-        for (const u of await listAll(`/api/v1/course-units/program-level/${plId}`)) (existingUe[u.code.toUpperCase()] ??= { id: u.id, pls: new Map() }).pls.set(plId, u.knowledge_skills_bloc);
+        for (const u of await listAll(`/api/v1/course-units/program-level/${plId}`)) {
+            (existingUe[u.code.toUpperCase()] ??= { id: u.id, pls: new Map() }).pls.set(plId, u.knowledge_skills_bloc);
+            attachedCourses.set(`${u.id}|${plId}`, new Set((u.courses || []).map((c) => c.course_id)));
+        }
     }
     const ueId = {};
+    const uePls = {};
     for (const u of ues) {
         const pls = [...new Set(maquette.filter((m) => m.code_ue === u.code_ue).map((m) => programLevelId[`${m.parcours} ${u.niveau}`]))];
+        uePls[u.code_ue] = pls;
         const bloc = blocs[u.code_ue];
-        const found = existingUe[u.code_ue.toUpperCase()];
-        if (!found) {
-            ueId[u.code_ue] = (await create('UE', u.code_ue, '/api/v1/course-units', { code: u.code_ue, knowledge_skills_bloc: bloc, program_level_ids: pls })).id;
-            continue;
-        }
-        keep('UE', u.code_ue, found); ueId[u.code_ue] = found.id;
+        let found = existingUe[u.code_ue.toUpperCase()];
+        if (found) keep('UE', u.code_ue, found);
+        else found = { id: (await create('UE', u.code_ue, '/api/v1/course-units', { code: u.code_ue, faculty_id: faculty.id })).id, pls: new Map() };
+        ueId[u.code_ue] = found.id;
         for (const pl of pls) {
             const current = found.pls.get(pl);
             if (current === bloc) continue;
             const method = current ? 'PUT' : 'POST';
-            if (CHECK) { console.log(`[simulation] ${method} UE ${u.code_ue} -> ${pl} (${bloc})`); continue; }
+            if (CHECK || isFake(found.id)) { console.log(`[simulation] ${method} UE ${u.code_ue} -> ${pl} (${bloc})`); continue; }
             await api(`/api/v1/course-units/${found.id}/program-levels/${pl}`, { method, body: { knowledge_skills_bloc: bloc } });
             console.log(`[maj] UE ${u.code_ue} : niveau de programme ${pl} (${bloc})`); stats.updated++;
         }
     }
-    // EC -> cours
+    // EC -> cours du catalogue de la faculté, rattaché à son UE dans chaque niveau de programme de l'UE
     const existingCourses = Object.fromEntries((await listAll('/api/v1/courses')).map((c) => [c.code.toUpperCase(), c]));
     const ueTitle = (u) => UE_TITLE_FIX[u.code_ue] ?? u.intitule;
     const courseId = {};
     for (const e of ecs) {
         const u = ues.find((x) => x.code_ue === e.code_ue);
         const found = existingCourses[e.code_ec.toUpperCase()];
-        if (!found) {
-            courseId[e.code_ec] = (await create('cours', e.code_ec, '/api/v1/courses', {
-                code: e.code_ec,
-                name: EC_TITLE_FIX[e.code_ec] ?? e.intitule,
-                description: `UE ${u.code_ue} – ${ueTitle(u)}`,
-                credits: Number(e.credits),
-                course_unit_id: ueId[e.code_ue]
-            })).id;
-            continue;
-        }
-        keep('cours', e.code_ec, found); courseId[e.code_ec] = found.id;
-        if (isFake(ueId[e.code_ue])) continue;
-        const attached = await api(`/api/v1/course-units/${ueId[e.code_ue]}/courses`);
-        if (!(attached || []).some((c) => c.course_id === found.id)) {
-            if (CHECK) console.log(`[simulation] rattacherait ${e.code_ec} à ${e.code_ue}`);
-            else { await api(`/api/v1/course-units/${ueId[e.code_ue]}/courses`, { method: 'POST', body: { course_id: found.id, credits: Number(e.credits) } }); console.log(`[maj] ${e.code_ec} rattaché à ${e.code_ue}`); stats.updated++; }
+        courseId[e.code_ec] = found
+            ? keep('cours', e.code_ec, found).id
+            : (await create('cours', e.code_ec, '/api/v1/courses', {
+                  code: e.code_ec,
+                  name: EC_TITLE_FIX[e.code_ec] ?? e.intitule,
+                  description: `UE ${u.code_ue} – ${ueTitle(u)}`,
+                  credits: Number(e.credits),
+                  faculty_id: faculty.id
+              })).id;
+        const ue = ueId[e.code_ue];
+        for (const pl of uePls[e.code_ue] || []) {
+            if ((attachedCourses.get(`${ue}|${pl}`) || new Set()).has(courseId[e.code_ec])) continue;
+            if (CHECK || isFake(ue) || isFake(pl) || isFake(courseId[e.code_ec])) { console.log(`[simulation] rattacherait ${e.code_ec} à ${e.code_ue} (${pl})`); continue; }
+            await api(`/api/v1/course-units/${ue}/program-levels/${pl}/courses`, { method: 'POST', body: { course_id: courseId[e.code_ec], credits: Number(e.credits) } });
+            console.log(`[maj] ${e.code_ec} rattaché à ${e.code_ue} (${pl})`); stats.updated++;
         }
     }
     // Enseignants (crée aussi leur compte utilisateur)
@@ -313,7 +321,7 @@ async function verify({ programLevelId }) {
     for (const [key, plId] of Object.entries(programLevelId)) {
         const units = await listAll(`/api/v1/course-units/program-level/${plId}`);
         let total = 0;
-        for (const u of units) for (const c of (await api(`/api/v1/course-units/${u.id}/courses`)) || []) total += c.credits;
+        for (const u of units) for (const c of u.courses || []) total += c.credits;
         const expected = maquette.filter((m) => `${m.parcours} ${m.niveau}` === key).length;
         const good = total === 60 && units.length === expected;
         ok &&= good;

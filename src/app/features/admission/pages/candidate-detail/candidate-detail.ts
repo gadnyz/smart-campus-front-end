@@ -27,7 +27,6 @@ import {
     catchError,
     distinctUntilChanged,
     filter,
-    forkJoin,
     map,
     of,
     switchMap,
@@ -375,21 +374,6 @@ export class CandidateDetail implements OnInit {
                     this.candidateService
                         .getById(id, true)
                         .pipe(
-                            switchMap((candidate) =>
-                                forkJoin({
-                                    candidate: of(candidate),
-                                    labels:
-                                        this.academicReferenceService
-                                            .resolveCandidateLabels(
-                                                candidate
-                                            )
-                                            .pipe(
-                                                catchError(() =>
-                                                    of(null)
-                                                )
-                                            )
-                                })
-                            ),
                             catchError((error: unknown) => {
                                 this.loading.set(false);
                                 this.refreshing.set(false);
@@ -403,19 +387,24 @@ export class CandidateDetail implements OnInit {
                                 );
 
                                 return EMPTY;
-                            })
+                            }),
+                            // Le dossier et ses pièces s'affichent tout de suite ; les libellés
+                            // (faculté, filière, promotion, année) complètent la fiche à leur arrivée.
+                            tap((candidate) => {
+                                this.candidate.set(candidate);
+                                this.loading.set(false);
+                                this.refreshing.set(false);
+                                this.documentUrls.load(candidate.documents ?? []);
+                                this.prefetchAdjacentCandidates();
+                            }),
+                            switchMap((candidate) =>
+                                this.academicReferenceService.resolveCandidateLabels(candidate).pipe(catchError(() => of(null)))
+                            )
                         )
                 ),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe(({ candidate, labels }) => {
-                this.candidate.set(candidate);
-                this.academicLabels.set(labels);
-                this.loading.set(false);
-                this.refreshing.set(false);
-                this.documentUrls.load(candidate.documents ?? []);
-                this.prefetchAdjacentCandidates();
-            });
+            .subscribe((labels) => this.academicLabels.set(labels));
     }
 
     confirmValidate(): void {
@@ -518,22 +507,20 @@ export class CandidateDetail implements OnInit {
         this.saving.set(true);
         this.candidateService
             .update(candidate.id, candidateUpdatePayload(this.form))
-            .pipe(
-                switchMap((updated) =>
-                    forkJoin({
-                        updated: of(updated),
-                        labels: this.academicReferenceService.resolveCandidateLabels(updated).pipe(catchError(() => of(null)))
-                    })
-                )
-            )
             .subscribe({
-                next: ({ updated, labels }) => {
+                next: (updated) => {
                     this.saving.set(false);
                     this.candidate.set(updated);
-                    this.academicLabels.set(labels);
                     this.cancelEdit();
                     this.renameInNavigation(updated);
                     this.showSuccess('Dossier du candidat mis à jour.');
+                    // Les libellés suivent ; ignorés si l'on a changé de candidat entre-temps.
+                    this.academicReferenceService
+                        .resolveCandidateLabels(updated)
+                        .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+                        .subscribe((labels) => {
+                            if (this.candidate()?.id === updated.id) this.academicLabels.set(labels);
+                        });
                 },
                 error: (error: unknown) => {
                     this.saving.set(false);

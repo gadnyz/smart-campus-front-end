@@ -62,8 +62,8 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="list.shownColumns().length + 1">{{ selectedProgramLevelId() || (canReadAll() && !selectedFacultyId()) ? 'Aucun cours.' :
-                    'Choisissez un niveau de programme.' }}</td>
+                <td [attr.colspan]="list.shownColumns().length + 1">{{ selectedProgramLevelId() || selectedFacultyId() || canReadAll() ? 'Aucun cours.' :
+                    'Choisissez une faculté.' }}</td>
             </tr>
         </ng-template>
     </p-table>
@@ -80,21 +80,6 @@
         </div>
         }
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Programme</label>
-            <p-select formControlName="program_id" [options]="programOptions()" optionLabel="label" optionValue="value"
-                appendTo="body" class="w-full" />
-        </div>
-        <div>
-            <label class="block text-sm text-color-secondary mb-1">Niveau</label>
-            <p-select formControlName="program_level_id" [options]="dialogProgramLevelOptions()" optionLabel="label"
-                optionValue="value" appendTo="body" class="w-full" />
-        </div>
-        <div>
-            <label class="block text-sm text-color-secondary mb-1">Unité d’enseignement</label>
-            <p-select formControlName="course_unit_id" [options]="unitOptions()" optionLabel="label" optionValue="value"
-                appendTo="body" class="w-full" placeholder="Choisir une UE" />
-        </div>
-        <div>
             <label class="block text-sm text-color-secondary mb-1">Code</label>
             <input pInputText formControlName="code" placeholder="INF-101" class="w-full" />
         </div>
@@ -109,6 +94,24 @@
         <div>
             <label class="block text-sm text-color-secondary mb-1">Crédits</label>
             <p-inputnumber formControlName="credits" [min]="1" [showButtons]="true" class="w-full" />
+        </div>
+        <p class="text-sm text-color-secondary m-0">
+            Facultatif : rattachez aussitôt le cours à une UE d’une promotion. Vous pourrez le rattacher à d’autres depuis la fiche de chaque UE.
+        </p>
+        <div>
+            <label class="block text-sm text-color-secondary mb-1">Programme</label>
+            <p-select formControlName="program_id" [options]="programOptions()" optionLabel="label" optionValue="value"
+                [showClear]="true" appendTo="body" class="w-full" />
+        </div>
+        <div>
+            <label class="block text-sm text-color-secondary mb-1">Niveau</label>
+            <p-select formControlName="program_level_id" [options]="dialogProgramLevelOptions()" optionLabel="label"
+                optionValue="value" [showClear]="true" appendTo="body" class="w-full" />
+        </div>
+        <div>
+            <label class="block text-sm text-color-secondary mb-1">Unité d’enseignement</label>
+            <p-select formControlName="course_unit_id" [options]="unitOptions()" optionLabel="label" optionValue="value"
+                [showClear]="true" appendTo="body" class="w-full" placeholder="Choisir une UE" />
         </div>
         <div class="flex justify-end gap-2">
             <button pButton type="button" label="Annuler" severity="secondary" outlined

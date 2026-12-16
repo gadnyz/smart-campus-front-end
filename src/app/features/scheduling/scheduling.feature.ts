@@ -1,6 +1,7 @@
 import { AppFeature } from '@/app/core/modules/app-feature.model';
 import { SchedulingPermission } from './permissions/permission.model';
 import { MANAGE_TIMETABLES } from './timetable/utils/timetable-routes';
+import { schedulingDashboardWidgets } from './dashboard/dashboard.widgets';
 
 /**
  * Module Planification. La gestion des salles est une donnée de référence : elle vit
@@ -66,7 +67,6 @@ export const schedulingFeature: AppFeature = {
     settingsRoute: {
         path: 'scheduling',
         loadChildren: () => import('./settings/routes')
-    }
-
-
+    },
+    dashboardWidgets: schedulingDashboardWidgets
 };

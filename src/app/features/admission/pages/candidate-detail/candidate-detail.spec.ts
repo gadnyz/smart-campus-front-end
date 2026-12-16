@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { DetailNavigationService } from '@/app/shared/navigation/detail-navigation.service';
@@ -188,6 +188,21 @@ describe('CandidateDetail', () => {
         expect(candidateService.getById).toHaveBeenCalledWith('c1', true);
         expect(component.candidate()?.id).toBe('c1');
         expect(component.academicLabels()?.facultyLabel).toBe('Sciences');
+    });
+
+    it('affiche le dossier sans attendre les libellés, qui complètent la fiche à leur arrivée', () => {
+        const labels = new Subject<{ academicYearLabel: string; facultyLabel: string; programLabel: string; levelLabel: string }>();
+        academicReferenceService.resolveCandidateLabels.and.returnValue(labels);
+        candidateService.getById.and.returnValue(of({ ...candidate, id: 'c2' }));
+
+        paramMap$.next(convertToParamMap({ id: 'c2' }));
+
+        expect(component.candidate()?.id).toBe('c2');
+        expect(component.loading()).toBeFalse();
+        expect(component.academicLabels()).toBeNull();
+
+        labels.next({ academicYearLabel: '2026-2027', facultyLabel: 'FSI', programLabel: 'GL', levelLabel: 'L3' });
+        expect(component.academicLabels()?.facultyLabel).toBe('FSI');
     });
 
     it('should read the dossier with the shared components, without the candidate upload actions', () => {

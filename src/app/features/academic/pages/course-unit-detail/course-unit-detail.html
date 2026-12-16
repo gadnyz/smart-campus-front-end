@@ -7,8 +7,8 @@
         <div><span class="text-color-secondary">Code</span>
             <div><strong>{{ unit()?.code || '—' }}</strong></div>
         </div>
-        <div><span class="text-color-secondary">Total crédits de l’UE</span>
-            <div><strong>{{ totalCredits() }}</strong></div>
+        <div><span class="text-color-secondary">Total crédits de l’UE{{ selectedPromotionLabel() ? ' (' + selectedPromotionLabel() + ')' : '' }}</span>
+            <div><strong>{{ selectedPromotionId() ? totalCredits() : '—' }}</strong></div>
         </div>
     </div>
 
@@ -44,8 +44,6 @@
                 @if (canEdit()) {
                 <td class="stack-actions">
                     <button pButton type="button" icon="pi pi-times" rounded outlined severity="danger"
-                        [disabled]="curriculum().length === 1"
-                        [attr.title]="curriculum().length === 1 ? 'Une UE figure dans au moins une promotion : supprimez-la plutôt.' : null"
                         [attr.aria-label]="'Retirer de ' + entry.label" (click)="confirmRemoveFromCurriculum(entry)"></button>
                 </td>
                 }
@@ -53,20 +51,29 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="canEdit() ? 3 : 2">Cette UE n’est inscrite dans aucune promotion.</td>
+                <td [attr.colspan]="canEdit() ? 3 : 2">Cette UE n’est inscrite dans aucune promotion. Inscrivez-la dans une promotion pour lui rattacher des cours.</td>
             </tr>
         </ng-template>
     </p-table>
 </div>
 
 <div class="card">
-    <div class="flex items-center justify-between gap-2 mb-3">
+    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-3">
         <div class="font-semibold text-xl">Cours de l’UE</div>
-        @if (canEdit()) {
-        <p-button label="Rattacher un cours" icon="pi pi-plus" [text]="true" (onClick)="openAttach()" />
-        }
+        <div class="flex flex-col gap-2 md:flex-row md:items-center">
+            @if (promotionOptions().length > 1) {
+            <p-select [options]="promotionOptions()" optionLabel="label" optionValue="value" [ngModel]="selectedPromotionId()"
+                (ngModelChange)="selectPromotion($event)" appendTo="body" class="w-full md:w-18rem"
+                ariaLabel="Promotion dont afficher les cours" />
+            } @else if (selectedPromotionLabel()) {
+            <span class="text-sm text-color-secondary">{{ selectedPromotionLabel() }}</span>
+            }
+            @if (canEdit()) {
+            <p-button label="Rattacher un cours" icon="pi pi-plus" [text]="true" [disabled]="!selectedPromotionId()" (onClick)="openAttach()" />
+            }
+        </div>
     </div>
-    <p-table styleClass="stack-table" [value]="courses()" dataKey="course_id" [rowHover]="true">
+    <p-table styleClass="stack-table" [value]="courses()" [loading]="coursesLoading()" dataKey="course_id" [rowHover]="true">
         <ng-template pTemplate="header">
             <tr>
                 <th>Code</th>
@@ -96,7 +103,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="canEdit() ? 4 : 3">Aucun cours dans cette UE.</td>
+                <td [attr.colspan]="canEdit() ? 4 : 3">{{ selectedPromotionId() ? 'Aucun cours dans cette UE pour cette promotion.' : 'Inscrivez d’abord l’UE dans une promotion.' }}</td>
             </tr>
         </ng-template>
     </p-table>
@@ -128,6 +135,7 @@
 
 <p-dialog header="Rattacher un cours" [visible]="attachDialogVisible()" (visibleChange)="attachDialogVisible.set($event)"
     [modal]="true" [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '95vw' }">
+    <p class="mb-3 text-sm text-color-secondary">Pour {{ selectedPromotionLabel() }}.</p>
     <form [formGroup]="attachForm" class="flex flex-col gap-4" (ngSubmit)="submitAttach()">
         <div>
             <label for="attach-course" class="block text-sm mb-1">Cours de la faculté</label>
@@ -154,13 +162,13 @@
 <p-dialog header="Déplacer le cours" [visible]="moveDialogVisible()" (visibleChange)="moveDialogVisible.set($event)"
     [modal]="true" [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '95vw' }">
     <p class="mb-3 text-sm text-color-secondary">
-        {{ movingCourse()?.code }} sera rattaché à l’UE choisie avec ses {{ movingCourse()?.credits }} crédits, puis retiré de {{ unit()?.code }}.
+        Pour {{ selectedPromotionLabel() }}, {{ movingCourse()?.code }} sera rattaché à l’UE choisie avec ses {{ movingCourse()?.credits }} crédits, puis retiré de {{ unit()?.code }}.
     </p>
     <form [formGroup]="moveForm" class="flex flex-col gap-4" (ngSubmit)="submitMove()">
         <p-select formControlName="target_id" [options]="targetOptions()" optionLabel="label" optionValue="value"
             appendTo="body" class="w-full" placeholder="UE de destination" [filter]="true" />
         @if (!targetOptions().length) {
-        <small class="text-color-secondary">Aucune autre UE dans les promotions de celle-ci.</small>
+        <small class="text-color-secondary">Aucune autre UE de cette promotion ne peut recevoir ce cours.</small>
         }
         <div class="flex justify-end gap-2">
             <button pButton type="button" label="Annuler" severity="secondary" outlined (click)="moveDialogVisible.set(false)"></button>

@@ -60,6 +60,8 @@ Le formulaire est à l'adresse `/apply` de l'application. Il comporte trois éta
 
 **Profil concerné :** Candidat.
 
+Dès la connexion, le tableau de bord montre où en est la candidature (Envoyée, Pièces déposées, En examen, Décision), les pièces manquantes et le choix de formation. Le bouton **Compléter mon dossier** mène directement aux documents.
+
 Le menu **Admission › Mon dossier** affiche le dossier : identité, coordonnées, choix académique, parcours scolaire, tuteur et contact d'urgence, puis les **Documents**.
 
 ### Déposer les documents
@@ -68,7 +70,9 @@ Le dossier attend quatre pièces : **Pièce d'identité**, **Diplôme**, **Bulle
 
 1. Ouvrez **Mon dossier**.
 2. Pour chaque pièce, cliquez sur **Choisir** et sélectionnez le fichier. Pour une pièce déjà déposée, le bouton s'appelle **Remplacer**.
-3. Cliquez sur **Téléverser les documents choisis**.
+3. Cliquez sur **Téléverser les documents choisis**. Sous chaque pièce, une barre montre l'avancement de l'envoi.
+
+Formats acceptés : PDF, JPG, PNG et WebP. Un PDF ne doit pas dépasser **5 Mo**.
 
 **Résultat attendu :** le message « Les documents ont été téléversés avec succès. » s'affiche. Au premier dépôt, la candidature passe au statut **En attente**.
 
@@ -84,18 +88,20 @@ Les boutons **Modifier**, **Choisir** et **Remplacer** ne sont disponibles qu'au
 
 ## Après la décision
 
-- **Candidature validée :** le candidat reçoit un e-mail. **Mon dossier** affiche « Bienvenue dans votre parcours étudiant ». Le compte reçoit le profil **Étudiant**.
+- **Candidature validée :** le candidat reçoit un e-mail. Le compte reçoit le profil **Étudiant**. Le tableau de bord et **Mon dossier** affichent « Bienvenue dans votre parcours étudiant ». Pour ouvrir l'espace étudiant sans vous reconnecter, cliquez sur **Ouvrir mon espace étudiant**, dans le tableau de bord ou dans **Mon dossier**. **Mon dossier** reste consultable, sans modification possible.
 - **Candidature rejetée :** le candidat reçoit un e-mail avec le motif du rejet.
 
 ## L'espace étudiant
 
 **Profil concerné :** Étudiant.
 
+Le tableau de bord de l'étudiant réunit les cours du jour et le prochain cours, son inscription, l'aperçu de sa semaine et des raccourcis. Voir [Le tableau de bord](prise-en-main.md#le-tableau-de-bord).
+
 | Menu | Contenu |
 |---|---|
 | **Planification › Mon horaire** | L'horaire de votre promotion. Seuls les horaires validés sont visibles. Voir [Emplois du temps](emplois-du-temps.md#consulter-son-horaire). |
 | **Académique › Ma faculté** | Votre faculté, ses programmes et sa direction, en consultation. |
-| **Académique › Professeurs** | La liste des professeurs. |
+| **Admission › Mon dossier** | Votre dossier d'admission, en consultation. Visible si votre compte vient d'une candidature en ligne. |
 
 ## Erreurs fréquentes
 
@@ -106,5 +112,7 @@ Les boutons **Modifier**, **Choisir** et **Remplacer** ne sont disponibles qu'au
 | « Aucun programme n'est rattaché à cette faculté. » | La faculté choisie n'a pas encore de filière. | Choisissez une autre faculté, ou contactez le service des admissions. |
 | « Le numéro ou l'indicatif du pays est invalide. » | Le numéro ne correspond pas au pays choisi. | Vérifiez l'indicatif et le numéro. |
 | « Sélectionnez au moins un document à téléverser. » | Aucun fichier n'a été choisi. | Cliquez sur **Choisir** pour au moins une pièce. |
-| « Certains documents n'ont pas pu être envoyés. Réessayez. » | Une partie des fichiers n'a pas été reçue. | Choisissez à nouveau les pièces manquantes, puis téléversez-les. |
+| **Fichier refusé** : « Le PDF … pèse … ; la limite est de 5,0 Mo. » | Le PDF dépasse 5 Mo. | Réduisez le PDF, ou scannez le document en résolution plus basse ou en image JPG. |
+| **Fichier refusé** : « Format non pris en charge… » | Le fichier n'est ni un PDF ni une image JPG, PNG ou WebP (par exemple une photo HEIC d'iPhone). | Enregistrez le fichier en PDF ou en JPG, puis choisissez-le à nouveau. |
+| **Téléversement partiel** : « … n'a pas pu être envoyé : le motif est indiqué sous la pièce. » | Une partie des fichiers n'a pas été reçue. Le motif s'affiche sous chaque pièce concernée, qui reste sélectionnée. | Lisez le motif, puis cliquez à nouveau sur **Téléverser les documents choisis**. |
 | **Aucune candidature trouvée** | Le compte n'a pas de dossier d'admission. | Contactez le service des admissions. |

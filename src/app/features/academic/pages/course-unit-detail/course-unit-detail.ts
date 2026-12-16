@@ -14,7 +14,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { forkJoin, of } from 'rxjs';
+import { of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
@@ -72,6 +72,9 @@ export class CourseUnitDetailPage implements OnInit {
 
     readonly unit = signal<CourseUnitDetail | null>(null);
     readonly courses = signal<CourseUnitCourse[]>([]);
+    /** Promotion dont on affiche et gère les cours : les cours d'une UE dépendent de la promotion. */
+    readonly selectedPromotionId = signal<string | null>(null);
+    readonly coursesLoading = signal(false);
     /** Libellé « Programme — niveau » de chaque promotion de la faculté. */
     private readonly promotionLabels = signal<Map<string, string>>(new Map());
     readonly loading = signal(false);
@@ -91,6 +94,13 @@ export class CourseUnitDetailPage implements OnInit {
 
     readonly title = computed(() => this.unit()?.code ?? 'UE');
     readonly totalCredits = computed(() => this.courses().reduce((sum, course) => sum + (course.credits ?? 0), 0));
+
+    readonly selectedPromotionLabel = computed(() => {
+        const id = this.selectedPromotionId();
+        return id ? (this.promotionLabels().get(id) ?? '') : '';
+    });
+
+    readonly promotionOptions = computed(() => this.curriculum().map((row) => ({ label: row.label, value: row.programLevelId })));
 
     readonly curriculum = computed<CurriculumRow[]>(() =>
         (this.unit()?.curriculum ?? []).map((entry) => ({
@@ -119,7 +129,7 @@ export class CourseUnitDetailPage implements OnInit {
 
     readonly targetOptions = computed(() =>
         this.targetUnits().map((unit) => ({
-            label: `${unit.code} — ${blocLabel(unit.knowledge_skills_bloc)} (${this.promotionLabels().get(unit.program_level_id) ?? '—'})`,
+            label: `${unit.code} — ${blocLabel(unit.knowledge_skills_bloc)}`,
             value: unit.id
         }))
     );
@@ -163,7 +173,15 @@ export class CourseUnitDetailPage implements OnInit {
             void this.router.navigate(['/notfound']);
             return;
         }
-        this.loadUnit(id);
+        this.loadUnit(id, this.route.snapshot.queryParamMap?.get('promotion') ?? null);
+    }
+
+    selectPromotion(programLevelId: string | null): void {
+        const unit = this.unit();
+        this.selectedPromotionId.set(programLevelId);
+        if (unit) {
+            this.loadCourses(unit.id);
+        }
     }
 
     blocLabel(bloc: KnowledgeSkillsBloc): string {
@@ -190,6 +208,9 @@ export class CourseUnitDetailPage implements OnInit {
                 this.saving.set(false);
                 this.enrollDialogVisible.set(false);
                 this.patchCurriculum((curriculum) => [...curriculum, entry]);
+                if (!this.selectedPromotionId()) {
+                    this.selectPromotion(entry.program_level_id);
+                }
                 this.showSuccess(`${unit.code} inscrite dans ${this.promotionLabels().get(entry.program_level_id) ?? 'la promotion'}.`);
             },
             error: (error: HttpErrorResponse) => {
@@ -234,6 +255,9 @@ export class CourseUnitDetailPage implements OnInit {
                 this.courseUnitService.removeFromCurriculum(unit.id, row.programLevelId).subscribe({
                     next: () => {
                         this.patchCurriculum((curriculum) => curriculum.filter((item) => item.program_level_id !== row.programLevelId));
+                        if (this.selectedPromotionId() === row.programLevelId) {
+                            this.selectPromotion(this.curriculum()[0]?.programLevelId ?? null);
+                        }
                         this.showSuccess(`${unit.code} retirée de ${row.label}.`);
                     },
                     error: (error: HttpErrorResponse) => this.showError(apiErrorMessage(error, 'Impossible de retirer l’UE de cette promotion.'))
@@ -270,18 +294,19 @@ export class CourseUnitDetailPage implements OnInit {
 
     submitAttach(): void {
         const unit = this.unit();
+        const programLevelId = this.selectedPromotionId();
         const { course_id, credits } = this.attachForm.getRawValue();
-        if (!unit || !course_id || this.attachForm.invalid) {
+        if (!unit || !programLevelId || !course_id || this.attachForm.invalid) {
             this.attachForm.markAllAsTouched();
             return;
         }
         this.saving.set(true);
-        this.courseUnitService.attachCourse(unit.id, { course_id, ...(credits !== null ? { credits } : {}) }).subscribe({
+        this.courseUnitService.attachCourse(unit.id, programLevelId, { course_id, ...(credits !== null ? { credits } : {}) }).subscribe({
             next: (course) => {
                 this.saving.set(false);
                 this.attachDialogVisible.set(false);
                 this.courses.update((courses) => [...courses, course].sort((a, b) => a.code.localeCompare(b.code)));
-                this.showSuccess(`Cours ${course.code} rattaché à ${unit.code}.`);
+                this.showSuccess(`Cours ${course.code} rattaché à ${unit.code} pour ${this.selectedPromotionLabel()}.`);
             },
             error: (error: HttpErrorResponse) => {
                 this.saving.set(false);
@@ -292,19 +317,20 @@ export class CourseUnitDetailPage implements OnInit {
 
     confirmDetach(course: CourseUnitCourse): void {
         const unit = this.unit();
-        if (!unit) {
+        const programLevelId = this.selectedPromotionId();
+        if (!unit || !programLevelId) {
             return;
         }
         this.confirmationService.confirm({
             header: 'Détacher le cours',
-            message: `Détacher ${course.code} de ${unit.code} ? Le cours reste dans la faculté. Impossible tant qu’il a des séances à venir dans une promotion de l’UE.`,
+            message: `Détacher ${course.code} de ${unit.code} pour ${this.selectedPromotionLabel()} ? Le cours reste dans la faculté. Impossible tant qu’il a des séances à venir dans cette promotion.`,
             icon: 'pi pi-exclamation-triangle',
             acceptLabel: 'Détacher',
             rejectLabel: 'Annuler',
             acceptButtonStyleClass: 'p-button-danger',
             rejectButtonStyleClass: 'p-button-text',
             accept: () =>
-                this.courseUnitService.detachCourse(unit.id, course.course_id).subscribe({
+                this.courseUnitService.detachCourse(unit.id, programLevelId, course.course_id).subscribe({
                     next: () => {
                         this.courses.update((courses) => courses.filter((item) => item.course_id !== course.course_id));
                         this.showSuccess(`Cours ${course.code} détaché de ${unit.code}.`);
@@ -316,17 +342,20 @@ export class CourseUnitDetailPage implements OnInit {
 
     openMove(course: CourseUnitCourse): void {
         const unit = this.unit();
-        if (!unit) {
+        const programLevelId = this.selectedPromotionId();
+        if (!unit || !programLevelId) {
             return;
         }
         this.movingCourse.set(course);
         this.moveForm.reset({ target_id: null });
-        // Les UE des promotions de celle-ci, sans elle-même ni celles qui ont déjà le cours.
-        const promotions = unit.curriculum.map((entry) => entry.program_level_id);
-        forkJoin(promotions.map((programLevelId) => this.courseUnitService.getByProgramLevel(programLevelId).pipe(catchError(() => of([] as CourseUnit[])))))
-            .pipe(map((groups) => groups.flat().filter((item, index, all) => item.id !== unit.id && all.findIndex((other) => other.id === item.id) === index)))
+        // Les autres UE de la même promotion qui n'ont pas déjà ce cours.
+        this.courseUnitService
+            .getByProgramLevel(programLevelId)
+            .pipe(catchError(() => of([] as CourseUnit[])))
             .subscribe((units) => {
-                this.targetUnits.set(units);
+                this.targetUnits.set(
+                    units.filter((item) => item.id !== unit.id && !(item.courses ?? []).some((other) => other.course_id === course.course_id))
+                );
                 this.moveDialogVisible.set(true);
             });
     }
@@ -334,19 +363,20 @@ export class CourseUnitDetailPage implements OnInit {
     /** Rattache le cours à l'UE cible avec les mêmes crédits, puis le retire de celle-ci. */
     submitMove(): void {
         const unit = this.unit();
+        const programLevelId = this.selectedPromotionId();
         const course = this.movingCourse();
         const targetId = this.moveForm.controls.target_id.value;
         const target = this.targetUnits().find((item) => item.id === targetId);
-        if (!unit || !course || !target) {
+        if (!unit || !programLevelId || !course || !target) {
             this.moveForm.markAllAsTouched();
             return;
         }
         this.saving.set(true);
         this.courseUnitService
-            .attachCourse(target.id, { course_id: course.course_id, credits: course.credits })
+            .attachCourse(target.id, programLevelId, { course_id: course.course_id, credits: course.credits })
             .pipe(
                 switchMap(() =>
-                    this.courseUnitService.detachCourse(unit.id, course.course_id).pipe(
+                    this.courseUnitService.detachCourse(unit.id, programLevelId, course.course_id).pipe(
                         map(() => true),
                         // Rattaché à la cible mais toujours ici : on le signale plutôt que d'échouer en silence.
                         catchError((error: HttpErrorResponse) => {
@@ -394,12 +424,14 @@ export class CourseUnitDetailPage implements OnInit {
         this.unit.update((unit) => (unit ? { ...unit, curriculum: change(unit.curriculum) } : unit));
     }
 
-    private loadUnit(id: string): void {
+    private loadUnit(id: string, requestedPromotionId: string | null): void {
         this.loading.set(true);
         this.courseUnitService.getById(id).subscribe({
             next: (unit) => {
                 this.unit.set(unit);
                 this.loading.set(false);
+                const promotions = (unit.curriculum ?? []).map((entry) => entry.program_level_id);
+                this.selectedPromotionId.set(requestedPromotionId && promotions.includes(requestedPromotionId) ? requestedPromotionId : (promotions[0] ?? null));
                 this.loadCourses(unit.id);
                 this.loadPromotionLabels(unit.faculty_id);
             },
@@ -411,9 +443,22 @@ export class CourseUnitDetailPage implements OnInit {
     }
 
     private loadCourses(unitId: string): void {
-        this.courseUnitService.getCourses(unitId).subscribe({
-            next: (courses) => this.courses.set([...courses].sort((a, b) => a.code.localeCompare(b.code))),
-            error: (error: HttpErrorResponse) => this.showError(apiErrorMessage(error, 'Impossible de charger les cours de l’UE.'))
+        const programLevelId = this.selectedPromotionId();
+        if (!programLevelId) {
+            this.courses.set([]);
+            return;
+        }
+        this.coursesLoading.set(true);
+        this.courseUnitService.getCourses(unitId, programLevelId).subscribe({
+            next: (courses) => {
+                this.courses.set([...courses].sort((a, b) => a.code.localeCompare(b.code)));
+                this.coursesLoading.set(false);
+            },
+            error: (error: HttpErrorResponse) => {
+                this.courses.set([]);
+                this.coursesLoading.set(false);
+                this.showError(apiErrorMessage(error, 'Impossible de charger les cours de l’UE.'));
+            }
         });
     }
 

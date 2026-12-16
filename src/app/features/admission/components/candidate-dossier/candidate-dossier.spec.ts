@@ -62,6 +62,25 @@ describe('DossierDocumentUrls', () => {
         expect(urls.urls()).toEqual({ d1: 'https://s3/d1', d2: '' });
     });
 
+    it('should show each URL as soon as it arrives, without waiting for the others', () => {
+        const slow = new Subject<string>();
+        const urls = new DossierDocumentUrls((document) => (document.id === 'd1' ? slow : of('https://s3/d2')), destroyRef);
+        urls.load([pdf, photo]);
+        expect(urls.urls()).toEqual({ d2: 'https://s3/d2' });
+        slow.next('https://s3/d1');
+        expect(urls.urls()).toEqual({ d2: 'https://s3/d2', d1: 'https://s3/d1' });
+    });
+
+    it('should keep the known URL of a document still present while reloading', () => {
+        const pending = new Subject<string>();
+        let first = true;
+        const urls = new DossierDocumentUrls(() => (first ? of('https://s3/d1') : pending), destroyRef);
+        urls.load([pdf, photo]);
+        first = false;
+        urls.load([pdf]);
+        expect(urls.urls()).toEqual({ d1: 'https://s3/d1' });
+    });
+
     it('should renew an URL at most twice', () => {
         let calls = 0;
         const urls = new DossierDocumentUrls(() => of(`https://s3/${++calls}`), destroyRef);

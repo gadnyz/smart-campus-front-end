@@ -68,7 +68,7 @@ Pour choisir un nouveau mot de passe :
 
 L'écran se compose de trois zones :
 
-- **la barre supérieure**, avec le nom de l'application et le bouton **Profil utilisateur** (en haut à droite) ;
+- **la barre supérieure**, avec le nom de l'application, la cloche des **Notifications** et le bouton **Profil utilisateur** (en haut à droite) ;
 - **le menu latéral**, organisé en sections : **Tableau de bord**, **Académique**, **Planification**, **Admission** et **Configuration** ;
 - **la zone de travail**. En haut, une barre rappelle où vous êtes (par exemple « Académique » puis « Facultés ») et regroupe les boutons de l'écran, comme **Nouvelle faculté** ou **Modifier**. Quand les boutons sont nombreux, les moins utilisés sont rangés dans le menu **Autres actions** (⋮).
 
@@ -83,10 +83,25 @@ Le tableau de bord affiche des indicateurs selon votre profil :
 | Widget | Contenu | Profils |
 |---|---|---|
 | **Facultés** | Nombre de facultés | Administrateur |
-| **Professeurs** | Nombre de professeurs | Administrateur, Secrétaire académique, Professeur, Étudiant |
+| **Professeurs** | Nombre de professeurs | Administrateur, Secrétaire académique, Professeur |
 | **Candidatures** | Nombre de candidatures | Administrateur, Secrétaire académique |
 | **Utilisateurs** | Nombre d'utilisateurs | Administrateur, Secrétaire académique |
 | **Utilisateurs par profil** | Répartition des comptes par profil, actifs et non actifs | Administrateur, Secrétaire académique |
+| **Aujourd’hui** | Les cours du jour (le cours en cours est signalé) et le prochain cours | Étudiant |
+| **Mon inscription** | Matricule, faculté, filière et promotion | Étudiant |
+| **Ma semaine** | Aperçu de l'horaire validé de la semaine, jour par jour | Étudiant |
+| **Raccourcis** | Mon horaire, Ma faculté, Mon profil et, si le compte vient d'une candidature en ligne, Mon dossier d'admission | Étudiant |
+| **Où en est ma candidature** | Les étapes Envoyée, Pièces déposées, En examen, Décision, et ce qu'il reste à faire | Candidat |
+| **Pièces du dossier** | Le nombre de pièces déposées, les pièces manquantes et le bouton **Compléter mon dossier** | Candidat |
+| **Mon choix** | Faculté, filière, promotion et année demandées | Candidat |
+
+Dans **Mon inscription**, la filière et la promotion viennent de l'horaire de la semaine : elles restent vides tant que cet horaire n'est pas publié.
+
+### Les notifications
+
+La cloche de la barre supérieure affiche le nombre de messages non lus, envoyés par l'université. Cliquez dessus pour voir les dix derniers messages. Cliquez sur un message pour le lire en entier : il est alors marqué comme lu. **Tout marquer comme lu** remet le compteur à zéro.
+
+Le compteur se met à jour toutes les deux minutes. Les e-mails, comme la décision sur une candidature, n'apparaissent pas dans les notifications.
 
 ## Gérer son compte
 
@@ -99,7 +114,7 @@ L'écran **Mon profil** contient deux parties : **Informations personnelles** et
 1. Dans le menu du compte, cliquez sur **Profil**.
 2. Cliquez sur **Modifier**.
 3. Modifiez le **Nom d'utilisateur** ou l'**Email**. Le nom d'utilisateur doit contenir 3 à 30 caractères, commencer par une lettre et ne pas contenir d'espace.
-4. Pour changer de photo, cliquez sur **Changer la photo de profil** et choisissez une image PNG ou JPG.
+4. Pour changer de photo, cliquez sur **Changer la photo de profil** et choisissez une image JPG, PNG ou WebP. Une barre montre l'avancement de l'envoi pendant l'enregistrement.
 5. Cliquez sur **Enregistrer**.
 
 **Résultat attendu :** le message « Profil modifié avec succès. » s'affiche. Si le message vous demande de vous reconnecter, reconnectez-vous.

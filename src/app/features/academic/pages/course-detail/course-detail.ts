@@ -3,7 +3,7 @@ import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { writeAuthorities } from '@/app/core/permissions/permission-scope';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -438,7 +438,7 @@ export class CourseDetailPage implements OnInit {
         this.loadCourseUnits(course.id);
     }
 
-    /** Les UE de la promotion d'origine qui contiennent ce cours (une requête par UE de la promotion). */
+    /** Les UE de la promotion d'origine qui contiennent ce cours : l'API renvoie chaque UE avec ses cours. */
     private loadCourseUnits(courseId: string): void {
         const programLevelId = this.contextProgramLevelId();
         if (!programLevelId) {
@@ -448,21 +448,13 @@ export class CourseDetailPage implements OnInit {
         this.courseUnitService
             .getByProgramLevel(programLevelId)
             .pipe(
-                switchMap((units) =>
-                    units.length
-                        ? forkJoin(
-                              units.map((unit) =>
-                                  this.courseUnitService.getCourses(unit.id).pipe(
-                                      map((courses) => courses.find((course) => course.course_id === courseId)),
-                                      map((course) => (course ? { unit, credits: course.credits } : null)),
-                                      catchError(() => of(null))
-                                  )
-                              )
-                          )
-                        : of([])
+                map((units) =>
+                    units.flatMap((unit) => {
+                        const course = (unit.courses ?? []).find((item) => item.course_id === courseId);
+                        return course ? [{ unit, credits: course.credits }] : [];
+                    })
                 ),
-                map((items) => items.filter((item): item is { unit: CourseUnit; credits: number } => item !== null)),
-                catchError(() => of([]))
+                catchError(() => of([] as { unit: CourseUnit; credits: number }[]))
             )
             .subscribe((items) => this.courseUnits.set(items));
     }

@@ -20,8 +20,8 @@ export interface CreateCourseRequest {
     name: string;
     description: string;
     credits: number;
-    course_unit_id?: string;
-    faculty_id?: string;
+    /** Faculté dont le catalogue reçoit le cours ; le rattachement à une UE se fait ensuite. */
+    faculty_id: string;
 }
 
 /** `PUT /courses/{id}` : le rattachement aux UE se gère depuis l'UE. */
