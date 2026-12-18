@@ -8,8 +8,14 @@ import {
 } from './app-feature.registry';
 
 describe('app-feature.registry (dynamic module registry)', () => {
-    it('should register core, identity and admission features sorted by order', () => {
-        expect(appFeatures.map((feature) => feature.key)).toEqual(['system', 'identity', 'admission']);
+    it('should register core, identity, academic, scheduling and admission features sorted by order', () => {
+        expect(appFeatures.map((feature) => feature.key)).toEqual([
+            'system',
+            'identity',
+            'Academique',
+            'scheduling',
+            'admission'
+        ]);
 
         for (let index = 1; index < appFeatures.length; index++) {
             expect(appFeatures[index].order ?? 0).toBeGreaterThanOrEqual(appFeatures[index - 1].order ?? 0);
@@ -22,6 +28,20 @@ describe('app-feature.registry (dynamic module registry)', () => {
         expect(paths).toContain('identity');
         expect(paths).toContain('admission');
         expect(paths).toContain('settings');
+        expect(paths).toContain('academic');
+
+        // Planification : les horaires sont des données d'exploitation, sous une route
+        // opérationnelle ; les salles restent dans Paramètres (voir le test suivant).
+        expect(paths).toContain('scheduling');
+    });
+
+    it('should expose the scheduling settings tab and child route', () => {
+        const schedulingTab = appSettingsTabs.find((tab) => tab.key === 'scheduling');
+
+        expect(schedulingTab).toBeTruthy();
+        expect(schedulingTab?.routerLink).toEqual(['/settings/scheduling/rooms']);
+        expect(schedulingTab?.items?.some((item) => item.label === 'Salles')).toBeTrue();
+        expect(appSettingsChildRoutes.some((route) => route.path === 'scheduling')).toBeTrue();
     });
 
     it('should aggregate settings tabs with identity users entry', () => {

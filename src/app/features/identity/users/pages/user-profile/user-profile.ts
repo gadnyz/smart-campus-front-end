@@ -1,4 +1,5 @@
 import { CommonModule, Location } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,22 +8,27 @@ import { switchMap, map, of, finalize } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { FileUploadModule } from 'primeng/fileupload';
 import { InputTextModule } from 'primeng/inputtext';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { TagModule } from 'primeng/tag';
 import { FileSelectEvent } from 'primeng/types/fileupload';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { AuthService } from '@/app/core/auth/services/auth.service';
-import { UpdateUserRequest, User } from '../../models/user.model';
+import { UpdateOwnProfileRequest, User } from '../../models/user.model';
 import { UsersService } from '../../services/user.service';
 import { ElementRef } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { PasswordModule } from 'primeng/password';
 import { getUserInitial, resolveAvatarUrl } from '@/app/shared/utils/avatar-url';
+import { AVATAR_UPLOAD_POLICY, FileUploadService, UploadRejection, checkUploadFile, uploadExtension } from '@/app/shared/upload';
+import { PermissionService } from '@/app/core/permissions/permission.service';
+import { IdentityPermission } from '../../../permissions/permission.model';
+import { ProfileLabelPipe } from '../../../models/profile-label';
 
 @Component({
     selector: 'app-user-profile',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ButtonModule, FileUploadModule, InputTextModule, PasswordModule, ToastModule, TagModule, ContentSubtopbar],
+    imports: [CommonModule, ProfileLabelPipe, ReactiveFormsModule, ButtonModule, FileUploadModule, InputTextModule, PasswordModule, ProgressBarModule, ToastModule, TagModule, ContentSubtopbar],
     providers: [MessageService],
     templateUrl: './user-profile.html',
     styleUrl: './user-profile.scss'
@@ -30,13 +36,17 @@ import { getUserInitial, resolveAvatarUrl } from '@/app/shared/utils/avatar-url'
 export class UserProfile implements OnInit, OnDestroy {
     @ViewChild('avatarInput') avatarInput?: ElementRef<HTMLInputElement>;
     readonly avatarLoadFailed = signal(false);
+    /** Avancement de l'envoi de la photo (0 à 100), `null` hors envoi. */
+    readonly avatarUploadPercent = signal<number | null>(null);
     private readonly messageService = inject(MessageService);
     private readonly location = inject(Location);
     private readonly router = inject(Router);
     private readonly fb = inject(FormBuilder);
     private readonly authService = inject(AuthService);
     private readonly usersService = inject(UsersService);
-    readonly removingAvatar = signal(false);
+    private readonly fileUpload = inject(FileUploadService);
+    /** Sans `identity:user:update:own`, le profil reste en lecture seule. */
+    readonly canEdit = inject(PermissionService).hasPermission(IdentityPermission.UserUpdateOwn);
     private avatarPreviewObjectUrl: string | null = null;
     readonly passwordSaving = signal(false);
 
@@ -51,7 +61,7 @@ export class UserProfile implements OnInit, OnDestroy {
 
     readonly form = this.fb.nonNullable.group({
         username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(30), Validators.pattern(/^[a-zA-Z][a-zA-Z0-9._-]{2,29}$/)]],
-        email: ['', [Validators.required, Validators.email]]
+        email: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+.[a-zA-Z]{2,}$/)]]
     });
 
     readonly avatarImageUrl = computed(() => {
@@ -86,13 +96,17 @@ export class UserProfile implements OnInit, OnDestroy {
             outlined: true,
             command: () => this.goBack()
         },
-        {
-            label: this.editing() ? 'Annuler' : 'Modifier',
-            icon: this.editing() ? 'pi pi-times' : 'pi pi-pencil',
-            severity: this.editing() ? 'secondary' : 'info',
-            outlined: this.editing(),
-            command: () => this.toggleEdit()
-        }
+        ...(this.canEdit
+            ? [
+                  {
+                      label: this.editing() ? 'Annuler' : 'Modifier',
+                      icon: this.editing() ? 'pi pi-times' : 'pi pi-pencil',
+                      severity: this.editing() ? ('secondary' as const) : ('info' as const),
+                      outlined: this.editing(),
+                      command: () => this.toggleEdit()
+                  }
+              ]
+            : [])
     ]);
 
     readonly passwordForm = this.fb.nonNullable.group({
@@ -128,23 +142,16 @@ export class UserProfile implements OnInit, OnDestroy {
     }
 
     loadCurrentUser(): void {
-        const sessionUser = this.authService.getCurrentUser();
-
-        if (!sessionUser?.id) {
-            this.showSuccess('Session utilisateur introuvable. Reconnecte-toi pour charger ton profil.');
-            return;
-        }
-
         this.loading.set(true);
 
-        this.usersService.getUserById(sessionUser.id).subscribe({
+        this.usersService.getMe().subscribe({
             next: (user) => {
                 this.setLoadedUser(user);
-                this.authService.updateCurrentUser(user);
+                this.syncSession(user);
                 this.loading.set(false);
             },
             error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de charger ton profil.');
+                this.showError(apiErrorMessage(error, 'Impossible de charger ton profil.'));
                 this.loading.set(false);
             }
         });
@@ -194,7 +201,7 @@ export class UserProfile implements OnInit, OnDestroy {
                     this.showSuccess('Mot de passe modifié avec succès.');
                 },
                 error: (error: HttpErrorResponse) => {
-                    this.showError(error.error?.detail ?? 'Impossible de modifier le mot de passe.');
+                    this.showError(apiErrorMessage(error, 'Impossible de modifier le mot de passe.'));
                 }
             });
     }
@@ -207,7 +214,7 @@ export class UserProfile implements OnInit, OnDestroy {
     toggleEdit(): void {
         const currentUser = this.user();
 
-        if (!currentUser) {
+        if (!currentUser || !this.canEdit) {
             return;
         }
 
@@ -266,39 +273,10 @@ export class UserProfile implements OnInit, OnDestroy {
         input.value = '';
     }
 
-    removeAvatar(): void {
-        const currentUser = this.user();
-
-        if (!currentUser || this.removingAvatar()) {
-            return;
-        }
-
-        this.removingAvatar.set(true);
-
-        this.usersService.deleteCurrentUserAvatar().subscribe({
-            next: () => {
-                const updatedUser = {
-                    ...currentUser,
-                    avatar_url: null
-                };
-
-                this.setLoadedUser(updatedUser);
-                this.authService.updateCurrentUser(updatedUser);
-                this.clearAvatarSelection();
-                this.showSuccess('Photo de profil supprimée avec succès.');
-                this.removingAvatar.set(false);
-            },
-            error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de supprimer la photo de profil.');
-                this.removingAvatar.set(false);
-            }
-        });
-    }
-
     save(): void {
         const currentUser = this.user();
 
-        if (!currentUser) {
+        if (!currentUser || !this.canEdit) {
             return;
         }
 
@@ -309,14 +287,14 @@ export class UserProfile implements OnInit, OnDestroy {
             return;
         }
 
-        const payload: UpdateUserRequest = this.form.getRawValue();
+        const payload: UpdateOwnProfileRequest = this.form.getRawValue();
         const avatarFile = this.selectedAvatarFile();
         const usernameChanged = payload.username !== currentUser.username;
 
         this.saving.set(true);
 
         this.usersService
-            .updateUser(currentUser.id, payload)
+            .updateMe(payload)
             .pipe(
                 switchMap((updatedUser) => {
                     if (!avatarFile) {
@@ -334,12 +312,13 @@ export class UserProfile implements OnInit, OnDestroy {
             .subscribe({
                 next: (updatedUser) => {
                     this.setLoadedUser(updatedUser);
-                    this.authService.updateCurrentUser(updatedUser);
+                    this.syncSession(updatedUser);
 
                     this.editing.set(false);
                     this.form.disable();
                     this.clearAvatarSelection();
                     this.saving.set(false);
+                    this.avatarUploadPercent.set(null);
 
                     if (usernameChanged) {
                         this.showSuccess('Profil modifié avec succès. Reconnecte-toi pour continuer.');
@@ -354,17 +333,23 @@ export class UserProfile implements OnInit, OnDestroy {
 
                     this.showSuccess('Profil modifié avec succès.');
                 },
-                error: (error: HttpErrorResponse) => {
+                error: (error: HttpErrorResponse | UploadRejection) => {
                     this.saving.set(false);
+                    this.avatarUploadPercent.set(null);
+
+                    if (error instanceof UploadRejection) {
+                        this.showError(error.message);
+                        return;
+                    }
 
                     if (error.status === 400 && error.error?.invalid_fields) {
-                        this.showError(error.error?.detail ?? 'La requête contient des champs non valides.');
+                        this.showError(apiErrorMessage(error, 'La requête contient des champs non valides.'));
                         this.validationErrors.set(error.error.invalid_fields);
                         return;
                     }
 
                     if (error.status === 409) {
-                        this.showError(error.error?.detail ?? 'Ces informations existent déjà.');
+                        this.showError(apiErrorMessage(error, 'Ces informations existent déjà.'));
                         return;
                     }
 
@@ -373,7 +358,7 @@ export class UserProfile implements OnInit, OnDestroy {
                         return;
                     }
 
-                    this.showError(error.error?.detail ?? 'Une erreur est survenue lors de la modification du profil.');
+                    this.showError(apiErrorMessage(error, 'Une erreur est survenue lors de la modification du profil.'));
                 }
             });
     }
@@ -389,15 +374,10 @@ export class UserProfile implements OnInit, OnDestroy {
     }
 
     private selectAvatarFile(file: File): void {
-        const allowedMimeTypes = ['image/png', 'image/jpeg'];
-        const allowedExtensions = ['.png', '.jpg'];
+        const refusal = checkUploadFile(file, AVATAR_UPLOAD_POLICY);
 
-        const fileName = file.name.toLowerCase();
-        const hasAllowedExtension = allowedExtensions.some((extension) => fileName.endsWith(extension));
-        const hasAllowedMimeType = allowedMimeTypes.includes(file.type);
-
-        if (!hasAllowedExtension || !hasAllowedMimeType) {
-            this.showWarning('Sélectionne uniquement une image PNG ou JPG.');
+        if (refusal) {
+            this.showWarning(refusal);
             return;
         }
 
@@ -432,6 +412,15 @@ export class UserProfile implements OnInit, OnDestroy {
         void this.router.navigate(['/']);
     }
 
+    /**
+     * Met à jour la session sans toucher à ses autorités : `/users/me` ne renvoie que celles des
+     * profils, pas celles des mandats (SAF, doyen…) que le contexte de connexion ajoute.
+     */
+    private syncSession(user: User): void {
+        const session = this.authService.getCurrentUser();
+        this.authService.updateCurrentUser({ ...user, authorities: session?.authorities ?? user.authorities });
+    }
+
     private setLoadedUser(user: User): void {
         this.avatarLoadFailed.set(false);
 
@@ -442,38 +431,25 @@ export class UserProfile implements OnInit, OnDestroy {
         });
     }
 
+    /** Photo réduite à 512 px dans le navigateur, envoyée avec sa progression, puis confirmée. */
     private uploadAvatar(file: File) {
-        const extension = this.getFileExtension(file);
+        this.avatarUploadPercent.set(0);
 
-        return this.usersService.requestAvatarUploadUrl(extension).pipe(
-            switchMap((uploadData) =>
-                this.usersService.uploadAvatarFile(uploadData.upload_url, file).pipe(
-                    switchMap(() =>
-                        this.usersService.confirmAvatarUpload({
-                            object_path: uploadData.object_path
-                        })
+        return this.fileUpload.prepare(file, AVATAR_UPLOAD_POLICY).pipe(
+            switchMap((prepared) =>
+                this.usersService.requestAvatarUploadUrl(uploadExtension(prepared)).pipe(
+                    switchMap((uploadData) =>
+                        this.fileUpload.put(uploadData.upload_url, prepared, (percent) => this.avatarUploadPercent.set(percent)).pipe(
+                            switchMap(() =>
+                                this.usersService.confirmAvatarUpload({
+                                    object_path: uploadData.object_path
+                                })
+                            )
+                        )
                     )
                 )
             )
         );
-    }
-
-    private getFileExtension(file: File): string {
-        const extension = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase() : '';
-
-        if (extension) {
-            return extension;
-        }
-
-        if (file.type === 'image/png') {
-            return '.png';
-        }
-
-        if (file.type === 'image/jpeg') {
-            return '.jpg';
-        }
-
-        return '.jpg';
     }
 
     private clearAvatarSelection(): void {

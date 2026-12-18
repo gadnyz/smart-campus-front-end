@@ -6,6 +6,7 @@ import { User } from '@/app/features/identity/users/models/user.model';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { IdentityPermission } from '@/app/features/identity/permissions/permission.model';
 import { DashboardCard } from '@/app/shared/ui/dashboard/dashboard-card/dashboard-card';
+import { profileLabel } from '@/app/features/identity/models/profile-label';
 
 @Component({
     standalone: true,
@@ -64,9 +65,10 @@ export class RepartitionUsers implements OnInit {
             return;
         }
 
-        this.usersService.getUsers({ page: 0, size: 100 }).subscribe({
-            next: (response) => {
-                this.users.set(response.content);
+        // Tous les utilisateurs : une répartition calculée sur les 100 premiers serait fausse.
+        this.usersService.getAllUsers().subscribe({
+            next: (users) => {
+                this.users.set(users);
                 this.initChart();
             },
             error: () => {
@@ -107,7 +109,7 @@ export class RepartitionUsers implements OnInit {
         );
 
         this.chartData.set({
-            labels: profiles,
+            labels: profiles.map((profile) => (profile === this.emptyProfileLabel ? profile : profileLabel(profile))),
             datasets: [
                 {
                     type: 'bar',

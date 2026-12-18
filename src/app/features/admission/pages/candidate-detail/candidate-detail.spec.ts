@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { DetailNavigationService } from '@/app/shared/navigation/detail-navigation.service';
@@ -90,17 +90,18 @@ describe('CandidateDetail', () => {
                 'prefetchCandidate',
                 'clearDetailCache',
                 'getAll',
-                'resolveDocumentViewUrl'
+                'resolveDocumentViewUrl',
+                'update'
             ]
         );
         academicReferenceService =
             jasmine.createSpyObj<AdmissionAcademicReferenceService>(
                 'AdmissionAcademicReferenceService',
-                ['resolveCandidateLabels']
+                ['resolveCandidateLabels', 'getFacultyOptions', 'getProgramOptionsByFaculty', 'getProgramReferencesByFaculty']
             );
         permissionService = jasmine.createSpyObj<PermissionService>(
             'PermissionService',
-            ['hasPermission', 'hasAnyPermission', 'canAccess']
+            ['hasPermission', 'hasAnyPermission', 'canAccess', 'canWrite']
         );
 
         candidateService.peekCandidate.and.returnValue(null);
@@ -141,6 +142,9 @@ describe('CandidateDetail', () => {
                 levelLabel: 'L1'
             })
         );
+        academicReferenceService.getFacultyOptions.and.returnValue(of([{ label: 'Sciences', value: 'fac-1' }]));
+        academicReferenceService.getProgramOptionsByFaculty.and.returnValue(of([{ label: 'Informatique', value: 'prog-1' }]));
+        academicReferenceService.getProgramReferencesByFaculty.and.returnValue(of([]));
         permissionService.hasPermission.and.callFake(
             (permission) =>
                 permission ===
@@ -148,6 +152,8 @@ describe('CandidateDetail', () => {
         );
         permissionService.hasAnyPermission.and.returnValue(true);
         permissionService.canAccess.and.returnValue(true);
+        // Valider et rejeter : modifier les candidatures au-delà de son propre dossier.
+        permissionService.canWrite.and.callFake((permission) => permission === 'admission:candidate:update');
 
         await TestBed.configureTestingModule({
             imports: [CandidateDetail],
@@ -182,6 +188,42 @@ describe('CandidateDetail', () => {
         expect(candidateService.getById).toHaveBeenCalledWith('c1', true);
         expect(component.candidate()?.id).toBe('c1');
         expect(component.academicLabels()?.facultyLabel).toBe('Sciences');
+    });
+
+    it('affiche le dossier sans attendre les libellés, qui complètent la fiche à leur arrivée', () => {
+        const labels = new Subject<{ academicYearLabel: string; facultyLabel: string; programLabel: string; levelLabel: string }>();
+        academicReferenceService.resolveCandidateLabels.and.returnValue(labels);
+        candidateService.getById.and.returnValue(of({ ...candidate, id: 'c2' }));
+
+        paramMap$.next(convertToParamMap({ id: 'c2' }));
+
+        expect(component.candidate()?.id).toBe('c2');
+        expect(component.loading()).toBeFalse();
+        expect(component.academicLabels()).toBeNull();
+
+        labels.next({ academicYearLabel: '2026-2027', facultyLabel: 'FSI', programLabel: 'GL', levelLabel: 'L3' });
+        expect(component.academicLabels()?.facultyLabel).toBe('FSI');
+    });
+
+    it('should read the dossier with the shared components, without the candidate upload actions', () => {
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.querySelector('app-candidate-dossier-hero')).not.toBeNull();
+        expect(element.querySelector('app-candidate-dossier-sections')).not.toBeNull();
+        expect(element.querySelector('.document-row__missing')?.textContent?.trim()).toBe('Non fournie');
+        expect(element.textContent).not.toContain('Choisir');
+        expect(element.textContent).not.toContain('Remplacer');
+    });
+
+    it('should resolve documents through the staff route', () => {
+        const document = { id: 'doc-1', document_type: 'DIPLOMA' as const, file_url: '', uploaded_at: '2026-10-02T09:00:00Z' };
+        candidateService.resolveDocumentViewUrl.and.returnValue(of('https://s3/doc-1'));
+
+        component.documentUrls.load([document]);
+
+        expect(candidateService.resolveDocumentViewUrl).toHaveBeenCalledWith('c1', document);
+        expect(component.documentUrls.url(document)).toBe('https://s3/doc-1');
     });
 
     it('should allow validate and reject for pending candidates with permission', () => {
@@ -224,5 +266,64 @@ describe('CandidateDetail', () => {
             'c1',
             'Documents manquants'
         );
+    });
+
+    describe('modification par le personnel', () => {
+        const actionLabels = () => component.actions().map((action) => action.label);
+
+        it('ouvre le formulaire rempli avec le dossier, email en lecture', () => {
+            expect(actionLabels()).toContain('Modifier');
+            component.startEdit();
+            fixture.detectChanges();
+
+            expect(component.editing()).toBeTrue();
+            expect(actionLabels()).toEqual(['Annuler', 'Enregistrer']);
+            expect(component.form.controls.last_name.value).toBe('Lovelace');
+            expect(component.form.controls.level_id.value).toBe('lvl-1');
+            expect(component.form.controls.email.disabled).toBeTrue();
+            expect(component.form.valid).toBeTrue();
+            expect((fixture.nativeElement as HTMLElement).querySelector('app-candidate-dossier-form')).not.toBeNull();
+        });
+
+        it('enregistre par PUT /candidates/{id}, sans l’email', () => {
+            const updated = { ...candidate, last_name: 'Byron' };
+            candidateService.update.and.returnValue(of(updated));
+            component.startEdit();
+            component.form.controls.last_name.setValue('  Byron ');
+            component.saveEdit();
+
+            const [id, payload] = candidateService.update.calls.mostRecent().args;
+            expect(id).toBe('c1');
+            expect(payload.last_name).toBe('Byron');
+            expect(payload.program_id).toBe('prog-1');
+            expect('email' in payload).toBeFalse();
+            expect(component.editing()).toBeFalse();
+            expect(component.candidate()?.last_name).toBe('Byron');
+        });
+
+        it('n’envoie rien tant qu’un champ obligatoire manque', () => {
+            component.startEdit();
+            component.form.controls.phone.setValue('');
+            component.saveEdit();
+
+            expect(candidateService.update).not.toHaveBeenCalled();
+            expect(component.editing()).toBeTrue();
+        });
+
+        it('annule sans toucher au dossier', () => {
+            component.startEdit();
+            component.form.controls.last_name.setValue('Autre');
+            component.cancelEdit();
+
+            expect(component.editing()).toBeFalse();
+            expect(component.candidate()?.last_name).toBe('Lovelace');
+        });
+
+        it('n’est pas proposée pour un dossier validé ni sans le droit', () => {
+            component.candidate.set({ ...candidate, candidature: { ...candidate.candidature, status: 'VALIDATED' } });
+            expect(component.canEdit()).toBeFalse();
+            component.startEdit();
+            expect(component.editing()).toBeFalse();
+        });
     });
 });

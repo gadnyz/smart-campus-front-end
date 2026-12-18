@@ -1,0 +1,382 @@
+<p-toast />
+<p-confirmdialog appendTo="body" [style]="{ width: '28rem' }" />
+
+<app-content-subtopbar kicker="Planification" [title]="title()" [actions]="actions()" />
+
+<div class="card flex flex-col gap-5" [attr.aria-busy]="loading()">
+    @if (statusLabel() || loadError()) {
+        <div class="timetable-form-top">
+            @if (loadError()) {
+                <p class="m-0 text-red-500" role="alert">{{ loadError() }}</p>
+            }
+            @if (statusLabel()) {
+                <app-timetable-export-menu [documents]="exportDocuments()" [disabledReason]="exportBlockedReason()" />
+                <p-tag class="timetable-form-status" [value]="statusLabel()!" [severity]="statusSeverity()" />
+            }
+        </div>
+    }
+
+    <form class="timetable-form-header" [formGroup]="headerForm">
+        <div>
+            <label for="timetable-program" class="block text-sm mb-1">Programme</label>
+            <p-select
+                inputId="timetable-program"
+                formControlName="program_id"
+                [options]="programOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [filter]="true"
+                [loading]="programsLoading()"
+                placeholder="Programme"
+                appendTo="body"
+                class="w-full"
+            />
+        </div>
+        <div>
+            <label for="timetable-level" class="block text-sm mb-1">Niveau</label>
+            <p-select
+                inputId="timetable-level"
+                formControlName="program_level_id"
+                [options]="levelOptions()"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Niveau"
+                emptyMessage="Choisissez d’abord un programme"
+                appendTo="body"
+                class="w-full"
+            />
+        </div>
+        <div>
+            <label for="timetable-week" class="block text-sm mb-1">Semaine de début</label>
+            <p-datepicker
+                inputId="timetable-week"
+                formControlName="week_start"
+                dateFormat="dd/mm/yy"
+                [firstDayOfWeek]="1"
+                [minDate]="minWeekDate"
+                [disabledDays]="nonMondays"
+                [showIcon]="true"
+                placeholder="Lundi"
+                appendTo="body"
+                class="w-full"
+            />
+        </div>
+    </form>
+
+    @if (existingTimetableId()) {
+        <div class="flex flex-wrap items-center gap-3">
+            <span class="text-muted-color">Cette promotion a déjà un horaire pour cette semaine.</span>
+            <p-button label="Ouvrir l’horaire existant" icon="pi pi-external-link" severity="secondary" [outlined]="true" size="small" (onClick)="openExisting()" />
+        </div>
+    }
+
+    <div class="flex flex-col gap-3">
+        <h2 class="m-0 text-sm font-semibold uppercase tracking-wide text-muted-color">Sessions</h2>
+
+        <p-table [value]="lineRows()" [tableStyle]="{ 'min-width': '48rem' }" styleClass="timetable-lines timetable-stack">
+            <ng-template pTemplate="header">
+                <tr>
+                    <th style="width: 2.5rem">#</th>
+                    <th>Cours</th>
+                    <th style="width: 9rem">Horaire</th>
+                    <th>Jours</th>
+                    <th style="width: 10rem">Salle</th>
+                    <th style="width: 10rem">Type</th>
+                    <th style="width: 6.5rem"><span class="sr-only">Actions</span></th>
+                </tr>
+            </ng-template>
+
+            <ng-template pTemplate="body" let-row let-i="rowIndex">
+                <tr>
+                    <td class="stack-hidden">{{ i + 1 }}</td>
+                    <td data-label="Cours">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span>{{ courseLabel(row) }}</span>
+                            @if (isRejected(i)) {
+                                <p-tag value="À corriger" severity="danger" />
+                            }
+                        </div>
+                        @if (sharedLabel(row); as shared) {
+                            <div class="text-sm text-muted-color"><i class="pi pi-share-alt text-xs mr-1"></i>{{ shared }}</div>
+                        }
+                    </td>
+                    <td data-label="Horaire" class="tabular-nums">{{ hoursLabel(row) }}</td>
+                    <td data-label="Jours">{{ daysLabel(row) }}</td>
+                    <td data-label="Salle">{{ roomLabel(row) }}</td>
+                    <td data-label="Type">{{ typeLabel(row) }}</td>
+                    <td class="stack-actions">
+                        @if (!readOnly()) {
+                            <div class="flex gap-1">
+                                <p-button
+                                    icon="pi pi-pencil"
+                                    [rounded]="true"
+                                    [text]="true"
+                                    (onClick)="openSessionDialog(i)"
+                                    [ariaLabel]="'Modifier la ligne ' + (i + 1)"
+                                />
+                                <p-button
+                                    icon="pi pi-trash"
+                                    severity="danger"
+                                    [rounded]="true"
+                                    [text]="true"
+                                    (onClick)="removeLine(i)"
+                                    [ariaLabel]="'Supprimer la ligne ' + (i + 1)"
+                                />
+                            </div>
+                        }
+                    </td>
+                </tr>
+                @let issues = lineIssues(row);
+                @if (issues.length > 0) {
+                    <tr class="timetable-line-issues">
+                        <td class="stack-hidden"></td>
+                        <td colspan="6">
+                            <ul class="m-0 pl-4" role="alert">
+                                @for (issue of issues; track $index) {
+                                    <li class="text-red-500 text-sm">{{ issue }}</li>
+                                }
+                            </ul>
+                        </td>
+                    </tr>
+                }
+            </ng-template>
+
+            <ng-template pTemplate="emptymessage">
+                <tr>
+                    <td colspan="7">Aucune session. Ajoutez une ligne pour planifier un cours.</td>
+                </tr>
+            </ng-template>
+        </p-table>
+
+        @if (!readOnly()) {
+            <div>
+                <p-button label="Ajouter une ligne" icon="pi pi-plus" [text]="true" (onClick)="openSessionDialog()" />
+            </div>
+        }
+    </div>
+
+    @if (sharedInRows().length) {
+        <div class="flex flex-col gap-3">
+            <h2 class="m-0 text-sm font-semibold uppercase tracking-wide text-muted-color">Sessions partagées par d’autres promotions</h2>
+            <p class="m-0 text-sm text-muted-color">Cette promotion y assiste ; elles se modifient dans l’horaire de la promotion qui les héberge.</p>
+            <p-table [value]="sharedInRows()" dataKey="id" styleClass="timetable-stack">
+                <ng-template pTemplate="header">
+                    <tr>
+                        <th>Jour</th>
+                        <th>Horaire</th>
+                        <th>Cours</th>
+                        <th>Salle</th>
+                        <th>Hébergée par</th>
+                    </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-row>
+                    <tr>
+                        <td data-label="Jour">{{ row.day }}</td>
+                        <td data-label="Horaire" class="tabular-nums">{{ row.hours }}</td>
+                        <td data-label="Cours">{{ row.course }}</td>
+                        <td data-label="Salle">{{ row.room }}</td>
+                        <td data-label="Hébergée par">{{ row.host }}</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        </div>
+    }
+
+    <div class="timetable-form-footer">
+        <p-button label="Annuler" severity="secondary" [outlined]="true" (onClick)="cancel()" />
+        @if (!readOnly()) {
+            <p-button
+                label="Enregistrer"
+                icon="pi pi-check"
+                [loading]="saving()"
+                [disabled]="saving() || headerSyncing() || !timetable()"
+                (onClick)="save()"
+                ariaLabel="Enregistrer les sessions de l’horaire"
+            />
+        }
+    </div>
+</div>
+
+<p-dialog
+    [header]="dialogTitle()"
+    [visible]="dialogVisible()"
+    (visibleChange)="dialogVisible.set($event)"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: '34rem' }"
+    [breakpoints]="{ '640px': '95vw' }"
+    appendTo="body"
+>
+    @let errors = sessionErrors();
+    <form class="session-form" [formGroup]="sessionForm" (ngSubmit)="submitSession()">
+        <div>
+            <label for="session-course" class="block text-sm mb-1">Cours</label>
+            <p-select
+                inputId="session-course"
+                formControlName="course_id"
+                [options]="sessionCourseOptions()"
+                optionLabel="name"
+                optionValue="id"
+                [filter]="true"
+                [loading]="coursesLoading() || teachersLoading()"
+                [invalid]="!!errors.course"
+                placeholder="Cours"
+                emptyMessage="Aucun cours avec un enseignant pour ce niveau"
+                appendTo="body"
+                class="w-full"
+                (onChange)="onSessionCourseChange()"
+            />
+            @if (errors.course) {
+                <small class="field-error" role="alert">{{ errors.course }}</small>
+            } @else if (serverNote('course'); as note) {
+                <small class="field-error" role="alert">{{ note }}</small>
+            }
+        </div>
+        <div>
+            <div class="session-form-time">
+                <div>
+                    <label for="session-start" class="block text-sm mb-1">Heure de début</label>
+                    <app-time-slot-input inputId="session-start" formControlName="start" placeholder="08:00" [invalid]="!!errors.time" />
+                </div>
+                <span class="session-form-time-separator" aria-hidden="true">→</span>
+                <div>
+                    <label for="session-end" class="block text-sm mb-1">Heure de fin</label>
+                    <app-time-slot-input
+                        inputId="session-end"
+                        formControlName="end"
+                        placeholder="10:00"
+                        [after]="sessionForm.controls.start.value"
+                        [invalid]="!!errors.time"
+                    />
+                </div>
+            </div>
+            @if (errors.time) {
+                <small class="field-error" role="alert">{{ errors.time }}</small>
+            } @else if (serverNote('time'); as note) {
+                <small class="field-error" role="alert">{{ note }}</small>
+            }
+        </div>
+        <div>
+            <label for="session-days" class="block text-sm mb-1">Jours</label>
+            <p-multiselect
+                inputId="session-days"
+                formControlName="days"
+                [options]="weekDayOptions"
+                optionLabel="label"
+                optionValue="value"
+                display="chip"
+                [showToggleAll]="true"
+                [invalid]="!!errors.days"
+                placeholder="Jours"
+                appendTo="body"
+                class="w-full"
+            />
+            @if (errors.days) {
+                <small class="field-error" role="alert">{{ errors.days }}</small>
+            } @else if (serverNote('days'); as note) {
+                <small class="field-error" role="alert">{{ note }}</small>
+            }
+        </div>
+        <div class="session-form-pair">
+            <div>
+                <label for="session-room" class="block text-sm mb-1">Salle</label>
+                <p-select
+                    inputId="session-room"
+                    formControlName="room_id"
+                    [options]="rooms()"
+                    optionLabel="name"
+                    optionValue="id"
+                    [filter]="true"
+                    [loading]="roomsLoading()"
+                    [invalid]="!!errors.room"
+                    placeholder="Salle"
+                    appendTo="body"
+                    class="w-full"
+                />
+                @if (errors.room) {
+                    <small class="field-error" role="alert">{{ errors.room }}</small>
+                } @else if (serverNote('room'); as note) {
+                    <small class="field-error" role="alert">{{ note }}</small>
+                }
+            </div>
+            <div>
+                <label for="session-type" class="block text-sm mb-1">Type</label>
+                <p-select
+                    inputId="session-type"
+                    formControlName="session_type"
+                    [options]="sessionTypeOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    appendTo="body"
+                    class="w-full"
+                />
+            </div>
+        </div>
+
+        <div>
+            <label for="session-note" class="block text-sm mb-1">Note</label>
+            <textarea
+                pTextarea
+                id="session-note"
+                formControlName="note"
+                rows="3"
+                maxlength="500"
+                [autoResize]="true"
+                placeholder="Consignes, matériel, rattrapage…"
+                class="w-full"
+            ></textarea>
+        </div>
+
+        <div>
+            <label for="session-shared" class="block text-sm mb-1">Partagée avec</label>
+            <p-multiselect
+                inputId="session-shared"
+                formControlName="shared_with"
+                [options]="sessionAudienceOptions()"
+                optionLabel="label"
+                optionValue="value"
+                display="chip"
+                [filter]="true"
+                appendTo="body"
+                placeholder="Séance de cette promotion seulement"
+                [emptyMessage]="sessionForm.controls.course_id.value ? 'Ce cours n’est donné dans aucune autre promotion' : 'Choisissez d’abord un cours'"
+                class="w-full"
+            />
+            @if (serverNote('shared'); as note) {
+                <small class="field-error" role="alert">{{ note }}</small>
+            }
+        </div>
+
+        <button type="submit" hidden></button>
+    </form>
+
+    <ng-template pTemplate="footer">
+        <p-button label="Valider" icon="pi pi-check" (onClick)="submitSession()" ariaLabel="Valider la session" />
+    </ng-template>
+</p-dialog>
+
+<p-dialog header="Dupliquer la semaine" [focusOnShow]="false" [visible]="duplicateVisible()" (visibleChange)="duplicateVisible.set($event)" [modal]="true" [style]="{ width: '30rem' }" [breakpoints]="{ '640px': '95vw' }">
+    <div class="flex flex-col gap-3">
+        <p class="m-0 text-sm text-muted-color">
+            Toutes les séances de cette semaine sont copiées aux mêmes jours de la semaine choisie.
+        </p>
+        <div>
+            <label for="duplicate-week" class="block text-sm mb-1">Semaine cible (lundi)</label>
+            <p-datepicker
+                inputId="duplicate-week"
+                [ngModel]="duplicateWeek()"
+                (ngModelChange)="onDuplicateWeekChange($event)"
+                [disabledDays]="nonMondays"
+                [minDate]="minWeekDate"
+                dateFormat="dd/mm/yy"
+                [showIcon]="true"
+                appendTo="body"
+                class="w-full"
+            />
+        </div>
+    </div>
+    <ng-template pTemplate="footer">
+        <p-button label="Annuler" severity="secondary" [outlined]="true" (onClick)="duplicateVisible.set(false)" />
+        <p-button label="Dupliquer" icon="pi pi-copy" [loading]="duplicating()" [disabled]="!duplicateWeek() || duplicating()" (onClick)="submitDuplicate()" />
+    </ng-template>
+</p-dialog>

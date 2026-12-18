@@ -1,0 +1,107 @@
+<p-toast />
+
+@if (loading()) {
+<div class="portal-shell">
+    <p-skeleton height="3rem" styleClass="mb-3" />
+    <p-skeleton height="9rem" styleClass="mb-3" />
+    <div class="portal-layout">
+        <p-skeleton height="24rem" />
+        <p-skeleton height="16rem" />
+    </div>
+</div>
+
+} @else if (studentPlaceholder()) {
+<div class="portal-shell">
+    <app-content-subtopbar kicker="Admission" title="Mon dossier" [actions]="[]" />
+    <div class="portal-empty">
+        <span class="portal-empty__icon"><i class="pi pi-folder-open"></i></span>
+        <h2>Aucun dossier d’admission</h2>
+        <p>Votre compte étudiant n’est pas lié à une candidature en ligne.</p>
+    </div>
+</div>
+
+} @else if (notFound()) {
+<div class="portal-shell">
+    <app-content-subtopbar kicker="Admission" title="Mon dossier" [actions]="[]" />
+    <div class="portal-empty">
+        <span class="portal-empty__icon"><i class="pi pi-folder-open"></i></span>
+        <h2>Aucune candidature trouvée</h2>
+        <p>Vous n’avez pas encore de dossier d’admission.</p>
+    </div>
+</div>
+
+} @else if (candidate(); as c) {
+<div class="portal-shell">
+    <app-content-subtopbar kicker="Admission" title="Mon dossier" [actions]="actions()" />
+
+    @if (c.candidature.status === 'VALIDATED') {
+    <div class="portal-admitted" role="status">
+       
+        @if (!isStudent) {
+        <button pButton type="button" icon="pi pi-arrow-right" iconPos="right" label="Ouvrir mon espace étudiant" [loading]="openingStudentSpace()" (click)="openStudentSpace()"></button>
+        }
+    </div>
+    }
+
+    <app-candidate-dossier-hero [candidate]="c" [labels]="academicLabels()" [photoUrl]="photoUrl()" (photoError)="onPhotoImageError()" />
+
+    <div class="portal-layout">
+        <main class="portal-main">
+            @if (!editing()) {
+            <app-candidate-dossier-sections [sections]="sections()" idPrefix="portal-" />
+            } @else {
+            <app-candidate-dossier-form [form]="form" [choices]="choices" [labels]="academicLabels()" />
+            }
+
+        </main>
+
+        <!-- Colonne latérale -->
+        <aside class="portal-aside">
+            <app-candidate-dossier-documents [items]="requiredDocuments()" [urls]="documentUrls.urls()" [actions]="canManageDocuments() ? documentActions : null"
+                anchor="portal-documents" (preview)="openDocument($event)" (imageError)="onDocumentImageError($event)">
+                @if (canManageDocuments()) {
+                @for (doc of pendingDocs(); track doc.type) {
+                <input type="file" hidden [id]="'portal_doc_' + doc.type" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" (change)="onDocumentSelected($event, doc.type)" />
+                }
+                <p class="document-upload-hint">PDF, JPG, PNG ou WebP. Un PDF ne doit pas dépasser 5 Mo.</p>
+                @if (missingPendingDocs().length) {
+                <div class="document-upload">
+                    <button pButton type="button" label="Téléverser les documents choisis" icon="pi pi-upload" [loading]="uploading()" [disabled]="uploading() || !hasPendingFiles()" (click)="uploadPendingDocuments()"></button>
+                </div>
+                }
+                }
+            </app-candidate-dossier-documents>
+
+            <!-- Actions du candidat sur une pièce : remplacer, ou choisir le fichier d'une pièce manquante. -->
+            <ng-template #documentActions let-item>
+                @if (uploadState(item.type); as state) {
+                @if (state.phase === 'failed') {
+                <small class="document-upload-error" role="alert"><i class="pi pi-exclamation-triangle"></i> {{ state.message }}</small>
+                } @else {
+                <div class="document-progress" role="status" [attr.aria-label]="item.label + ' : ' + uploadStepLabel(state)">
+                    <p-progressbar [value]="state.percent" [mode]="state.phase === 'uploading' ? 'determinate' : 'indeterminate'" [showValue]="false" />
+                    <small>{{ uploadStepLabel(state) }}</small>
+                </div>
+                }
+                }
+                @if (item.document) {
+                <button pButton type="button" label="Remplacer" icon="pi pi-refresh" size="small" [outlined]="true" severity="secondary" [disabled]="uploading()" (click)="replaceLoadedDocument(item.type)"></button>
+                } @else {
+                @for (draft of missingPendingDocs(); track draft.type) {
+                @if (draft.type === item.type) {
+                @if (draft.file) {
+                <span class="document-row__file">{{ draft.file.name }}</span>
+                <button pButton type="button" icon="pi pi-times" [text]="true" [rounded]="true" severity="danger" [attr.aria-label]="'Retirer ' + draft.file.name" (click)="removePendingDocument(draft.type)"></button>
+                } @else {
+                <button pButton type="button" label="Choisir" icon="pi pi-upload" size="small" [outlined]="true" (click)="openDocumentPicker(draft.type)"></button>
+                }
+                }
+                }
+                }
+            </ng-template>
+        </aside>
+    </div>
+
+    <app-candidate-document-preview [document]="previewDocument()" [url]="previewUrl()" [(visible)]="previewVisible" />
+</div>
+}

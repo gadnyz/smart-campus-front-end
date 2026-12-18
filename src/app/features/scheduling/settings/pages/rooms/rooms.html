@@ -1,0 +1,154 @@
+<p-toast />
+<p-confirmdialog [style]="{ width: '450px' }" />
+
+<app-content-subtopbar kicker="Paramètres" title="Salles" [actions]="actions()" />
+
+<div class="card">
+    <p-table styleClass="stack-table"
+        #dt
+        [value]="filteredRooms()"
+        [loading]="loading()"
+        [paginator]="true"
+        [rows]="10"
+        [rowsPerPageOptions]="[10, 20, 50]"
+        [globalFilterFields]="['name', 'location']"
+        [rowHover]="true"
+        dataKey="id"
+        responsiveLayout="scroll"
+        currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} salles"
+        [showCurrentPageReport]="true"
+        [tableStyle]="{ 'min-width': '44rem' }"
+    >
+        <ng-template pTemplate="caption">
+            <div class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-3">
+                <div class="font-semibold text-xl">Liste des salles</div>
+                <app-table-toolbar title="Liste des salles" storageKey="scheduling.rooms" [columns]="columns" [rows]="filteredRooms()" [query]="query()"
+                    [refreshing]="loading()" [importConfig]="importConfig()" [(visibleKeys)]="visibleKeys" (refresh)="load()" />
+            </div>
+                <!-- L'API des salles ne filtre rien : le type se choisit dans les filtres, comme le reste. -->
+                <app-data-filter [columns]="columns" [rows]="rooms()" [(query)]="query" searchPlaceholder="Nom ou localisation…" />
+            </div>
+        </ng-template>
+
+        <ng-template pTemplate="header">
+            <tr>
+                @for (column of shownList(); track column.key) {
+                <th>{{ column.label }}</th>
+                }
+                <th class="row-actions-cell"><span class="sr-only">Actions</span></th>
+            </tr>
+        </ng-template>
+
+        <ng-template pTemplate="body" let-room>
+            <tr>
+                @for (column of shownList(); track column.key) {
+                <td [attr.data-label]="column.label">
+                    @if (column.key === 'link') {
+                    @if (room.link) {
+                    <a pButton [href]="room.link" target="_blank" rel="noopener noreferrer" icon="pi pi-external-link" iconPos="right" label="Rejoindre" [text]="true" size="small" [attr.aria-label]="'Rejoindre la salle ' + room.name + ' (nouvel onglet)'"></a>
+                    } @else {
+                    —
+                    }
+                    } @else {
+                    {{ cellText(column, room) || '—' }}
+                    }
+                </td>
+                }
+                <td class="row-actions-cell">
+                    <div class="row-actions">
+                        @if (canUpdate()) {
+                        <button
+                            pButton
+                            type="button"
+                            icon="pi pi-pencil"
+                            [rounded]="true"
+                            [text]="true"
+                            size="small"
+                            [attr.aria-label]="'Modifier ' + room.name"
+                            (click)="openEditDialog(room)"
+                        ></button>
+                        }
+                        @if (canDelete()) {
+                        <button
+                            pButton
+                            type="button"
+                            icon="pi pi-trash"
+                            [rounded]="true"
+                            [text]="true"
+                            size="small"
+                            severity="danger"
+                            [attr.aria-label]="'Supprimer ' + room.name"
+                            (click)="confirmDelete(room)"
+                        ></button>
+                        }
+                    </div>
+                </td>
+            </tr>
+        </ng-template>
+
+        <ng-template pTemplate="emptymessage">
+            <tr>
+                <td [attr.colspan]="shownList().length + 1">Aucune salle.</td>
+            </tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog
+    [header]="dialogTitle()"
+    [visible]="dialogVisible()"
+    (visibleChange)="dialogVisible.set($event)"
+    [modal]="true"
+    [style]="{ width: '32rem' }"
+    [breakpoints]="{ '640px': '95vw' }"
+>
+    <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="submit()">
+        <div>
+            <label for="roomName" class="block text-sm text-color-secondary mb-1">Nom</label>
+            <input pInputText id="roomName" formControlName="name" placeholder="A101" class="w-full" />
+            @if (isInvalid('name')) {
+            <small class="text-red-500 block mt-1">Le nom est obligatoire.</small>
+            }
+        </div>
+
+        <div>
+            <label for="roomLocation" class="block text-sm text-color-secondary mb-1">Localisation</label>
+            <input pInputText id="roomLocation" formControlName="location" placeholder="Bâtiment A" class="w-full" />
+            @if (isInvalid('location')) {
+            <small class="text-red-500 block mt-1">La localisation est obligatoire.</small>
+            }
+        </div>
+
+        <div>
+            <label for="roomCoordinates" class="block text-sm text-color-secondary mb-1">Coordonnées</label>
+            <input pInputText id="roomCoordinates" formControlName="coordinates" placeholder="Étage 2, aile Est" class="w-full" />
+        </div>
+
+        <div>
+            <label for="roomCapacity" class="block text-sm text-color-secondary mb-1">Capacité</label>
+            <p-inputnumber inputId="roomCapacity" formControlName="capacity" [min]="1" [maxFractionDigits]="0" [showButtons]="true" [fluid]="true" class="w-full" />
+            @if (isInvalid('capacity')) {
+            <small class="text-red-500 block mt-1">La capacité doit être un entier positif.</small>
+            }
+        </div>
+
+        <div>
+            <label for="roomType" class="block text-sm text-color-secondary mb-1">Type</label>
+            <p-select inputId="roomType" formControlName="type" [options]="typeOptions" optionLabel="label" optionValue="value" appendTo="body" class="w-full" />
+            @if (isInvalid('type')) {
+            <small class="text-red-500 block mt-1">Le type est obligatoire.</small>
+            }
+        </div>
+
+        <div>
+            <label for="roomLink" class="block text-sm text-color-secondary mb-1">Lien de visioconférence</label>
+            <input pInputText id="roomLink" formControlName="link" placeholder="https://meet.example.com/..." class="w-full" />
+        </div>
+
+        <div class="flex justify-end gap-2">
+            <button pButton type="button" label="Annuler" severity="secondary" outlined (click)="closeDialog()"></button>
+            <button pButton type="submit" label="Enregistrer" icon="pi pi-save" [loading]="saving()" [disabled]="saving()"></button>
+        </div>
+    </form>
+</p-dialog>

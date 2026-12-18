@@ -1,4 +1,5 @@
 import { CommonModule, Location } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,15 +9,19 @@ import { ButtonModule } from 'primeng/button';
 import { FluidModule } from 'primeng/fluid';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { SelectModule } from 'primeng/select';
 import { ToastModule } from 'primeng/toast';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { AcademicCatalogService } from '@/app/features/academic/academic.public-api';
 import { RegisterRequest } from '../../models/user.model';
 import { UsersService } from '../../services/user.service';
+import { profileLabel } from '../../../models/profile-label';
+import { readableApiText } from '@/app/shared/http/readable-api-text';
 
 @Component({
     selector: 'app-user-create',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, FluidModule, InputTextModule, MultiSelectModule, ButtonModule, ToastModule, ContentSubtopbar],
+    imports: [CommonModule, ReactiveFormsModule, FluidModule, InputTextModule, MultiSelectModule, SelectModule, ButtonModule, ToastModule, ContentSubtopbar],
     templateUrl: './user-create.html',
     styleUrl: './user-create.scss',
     providers: [MessageService]
@@ -27,17 +32,22 @@ export class UserCreate implements OnInit {
     private readonly usersService = inject(UsersService);
     private readonly router = inject(Router);
     private readonly messageService = inject(MessageService);
+    private readonly catalog = inject(AcademicCatalogService);
 
     readonly submitting = signal(false);
     readonly loadingProfiles = signal(false);
     readonly validationErrors = signal<Record<string, string>>({});
 
     readonly profiles = signal<{ label: string; value: string }[]>([]);
+    readonly faculties = signal<{ label: string; value: string }[]>([]);
+    readonly loadingFaculties = signal(false);
 
     readonly form = this.fb.nonNullable.group({
         username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(30)]],
         email: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/)]],
-        profiles: [[] as string[], Validators.required]
+        profiles: [[] as string[], Validators.required],
+        /** Facultatif : ancre les privilèges `:faculty` des profils sans rattachement propre (SAF…). */
+        faculty_id: [null as string | null]
     });
 
     readonly actions = computed<SubtopbarAction[]>(() => [
@@ -61,6 +71,22 @@ export class UserCreate implements OnInit {
 
     ngOnInit(): void {
         this.loadProfiles();
+        this.loadFaculties();
+    }
+
+    private loadFaculties(): void {
+        this.loadingFaculties.set(true);
+        this.catalog.getFaculties().subscribe({
+            next: (faculties) => {
+                this.faculties.set(faculties.map((faculty) => ({ label: faculty.name, value: faculty.id })));
+                this.loadingFaculties.set(false);
+            },
+            error: () => {
+                // Le champ est facultatif : la création reste possible sans la liste.
+                this.faculties.set([]);
+                this.loadingFaculties.set(false);
+            }
+        });
     }
 
     loadProfiles(): void {
@@ -71,7 +97,7 @@ export class UserCreate implements OnInit {
             next: (response) => {
                 this.profiles.set(
                     response.content.map((profile) => ({
-                        label: profile.name,
+                        label: profileLabel(profile.name),
                         value: profile.id
                     }))
                 );
@@ -90,7 +116,7 @@ export class UserCreate implements OnInit {
                     return;
                 }
 
-                this.showError(error.error?.detail ?? 'Impossible de charger les profils.');
+                this.showError(apiErrorMessage(error, 'Impossible de charger les profils.'));
             }
         });
     }
@@ -115,7 +141,7 @@ export class UserCreate implements OnInit {
             username: raw.username,
             email: raw.email,
             profiles: raw.profiles,
-            faculty_id: null
+            faculty_id: raw.faculty_id ?? null
         };
 
         this.submitting.set(true);
@@ -128,26 +154,95 @@ export class UserCreate implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.submitting.set(false);
-
-                if (error.status === 400 && error.error?.invalid_fields) {
-                    this.validationErrors.set(error.error.invalid_fields);
-                    this.showError(error.error?.detail ?? 'La requête contient des champs non valides.');
-                    return;
-                }
-
-                if (error.status === 409) {
-                    this.showError(error.error?.detail ?? 'Un utilisateur avec ces informations existe déjà.');
-                    return;
-                }
-
-                if (error.status === 403) {
-                    this.showError(error.error?.detail ?? 'Tu n’as pas les privilèges nécessaires pour créer un utilisateur.');
-                    return;
-                }
-
-                this.showError(error.error?.detail ?? 'Une erreur est survenue lors de la création de l’utilisateur.');
+                this.handleCreateError(error);
             }
         });
+    }
+
+    private handleCreateError(error: HttpErrorResponse): void {
+        if (error.status === 400 && error.error?.invalid_fields) {
+            this.validationErrors.set(error.error.invalid_fields);
+            this.showError(apiErrorMessage(error, 'La requête contient des champs non valides.'));
+            return;
+        }
+
+        if (error.status === 403) {
+            this.showError(
+                (readableApiText(error.error?.detail ?? '') || null) ??
+                    'Tu n’as pas les privilèges nécessaires pour créer un utilisateur.'
+            );
+            return;
+        }
+
+        const conflict = this.resolveUniqueConstraintConflict(error);
+        if (conflict || error.status === 409) {
+            if (conflict?.field) {
+                this.validationErrors.set({ [conflict.field]: conflict.fieldMessage });
+            }
+            this.showError(
+                conflict?.toastMessage ??
+                    (readableApiText(error.error?.detail ?? '') || null) ??
+                    'Un utilisateur avec ces informations existe déjà.'
+            );
+            return;
+        }
+
+        this.showError(
+            apiErrorMessage(error, 'Une erreur est survenue lors de la création de l’utilisateur.')
+        );
+    }
+
+    /**
+     * Mappe les erreurs SQL / contraintes uniques (ex. compte soft-deleted
+     * dont l’email reste unique) vers un message métier lisible.
+     */
+    private resolveUniqueConstraintConflict(
+        error: HttpErrorResponse
+    ): { field?: 'email' | 'username'; fieldMessage: string; toastMessage: string } | null {
+        const detail = String((readableApiText(error.error?.detail ?? '') || null) ?? error.message ?? '').toLowerCase();
+
+        const isDuplicate =
+            detail.includes('duplicate key') ||
+            detail.includes('unique constraint') ||
+            detail.includes('already exists') ||
+            error.status === 409;
+
+        if (!isDuplicate) {
+            return null;
+        }
+
+        if (
+            detail.includes('uc_users_email') ||
+            detail.includes('key (email)') ||
+            detail.includes('(email)=')
+        ) {
+            return {
+                field: 'email',
+                fieldMessage:
+                    'Un utilisateur avec ces informations existe déjà.',
+                toastMessage:
+                    'Un utilisateur avec ces informations existe déjà.'
+            };
+        }
+
+        if (
+            detail.includes('uc_users_username') ||
+            detail.includes('key (username)') ||
+            detail.includes('(username)=')
+        ) {
+            return {
+                field: 'username',
+                fieldMessage: 'Ce nom d’utilisateur est déjà pris.',
+                toastMessage:
+                    'Ce nom d’utilisateur est déjà utilisé. Choisissez-en un autre.'
+            };
+        }
+
+        return {
+            fieldMessage: 'Ces informations existent déjà.',
+            toastMessage:
+                'Un utilisateur avec ces informations existe déjà.'
+        };
     }
 
     goBack(): void {

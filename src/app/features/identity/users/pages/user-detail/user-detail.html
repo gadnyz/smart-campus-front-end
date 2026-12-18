@@ -2,9 +2,9 @@
 <p-confirmdialog [style]="{ width: '450px' }" />
 
 <app-content-subtopbar
-    kicker="Gestion des utilisateurs"
+    kicker="Paramètres"
     [title]="navigationState()?.label ? 'Détail ' + navigationState()!.label : 'Détail'"
-    [actions]="actions()"
+    [actions]="actions()" [navigation]="navigation()" [maxVisible]="2"
 />
 
 @if (loading()) {
@@ -43,6 +43,29 @@
                     <small class="text-red-500 block mt-1">Saisissez une adresse email valide.</small>
                     } @if (validationErrors()['email']) {
                     <small class="text-red-500 block mt-1">{{ validationErrors()['email'] }}</small>
+                    }
+                </div>
+
+                <div class="col-span-12 md:col-span-6">
+                    <label for="faculty" class="block text-sm text-color-secondary mb-1">Faculté</label>
+                    @if (editing()) {
+                    <p-select
+                        inputId="faculty"
+                        formControlName="faculty_id"
+                        [options]="faculties()"
+                        optionLabel="label"
+                        optionValue="value"
+                        placeholder="Aucune faculté"
+                        appendTo="body"
+                        class="w-full"
+                        [filter]="true"
+                        [showClear]="true"
+                    />
+                    } @else {
+                    <input pInputText id="faculty" class="w-full" readonly [value]="facultyName() ?? (currentUser.faculty_id ? '—' : 'Aucune')" />
+                    }
+                    @if (validationErrors()['faculty_id']) {
+                    <small class="text-red-500 block mt-1">{{ validationErrors()['faculty_id'] }}</small>
                     }
                 </div>
             </form>
@@ -103,7 +126,7 @@
             <div class="flex flex-wrap gap-2 mb-4">
                 @for (profile of currentUser.profiles; track profile) {
                 <div class="flex items-center gap-1">
-                    <p-tag [value]="profile" severity="info" />
+                    <p-tag [value]="profile | profileLabel" severity="info" />
                     @if (canUpdate()) {
                     <button
                         pButton
@@ -112,7 +135,7 @@
                         rounded
                         text
                         severity="danger"
-                        [attr.aria-label]="'Retirer ' + profile"
+                        [attr.aria-label]="'Retirer ' + (profile | profileLabel)"
                         [loading]="removingProfileName() === profile"
                         [disabled]="removingProfileName() === profile"
                         (click)="removeProfile(profile)"

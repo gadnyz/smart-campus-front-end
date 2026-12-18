@@ -13,6 +13,6 @@ export const DEFAULT_ADMISSION_SETTINGS: AdmissionSettings = {
     enrollmentOpensAt: null,
     enrollmentClosesAt: null,
     applyWelcomeMessage:
-        'Bienvenue sur le portail de préinscription. Remplissez le formulaire et joignez les documents requis.',
+        'Bienvenue sur le portail de préinscription.',
     maxActiveApplicationsPerEmail: 1
 };

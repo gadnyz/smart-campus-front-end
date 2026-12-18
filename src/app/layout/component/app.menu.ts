@@ -48,7 +48,7 @@ export class AppMenu implements OnInit {
                 order: 0,
                 items: [
                     {
-                        label: 'Dashboard',
+                        label: 'Tableau de bord',
                         icon: 'pi pi-fw pi-home',
                         routerLink: ['/']
                     }
@@ -88,6 +88,17 @@ export class AppMenu implements OnInit {
             });
 
             if (!hasAccess) {
+                return visibleItems;
+            }
+
+            const hiddenByPermission =
+                !!item.hiddenWhenPermissions?.length &&
+                this.permissionService.canAccess({
+                    permissions: item.hiddenWhenPermissions,
+                    mode: item.hiddenWhenMode
+                });
+
+            if (hiddenByPermission) {
                 return visibleItems;
             }
 

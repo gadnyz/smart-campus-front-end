@@ -1,4 +1,5 @@
 import { CommonModule, Location } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -15,12 +16,14 @@ import {
     DetailNavigationService,
     DetailNavigationState
 } from '@/app/shared/navigation/detail-navigation.service';
-import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { ContentSubtopbar, SubtopbarAction, SubtopbarNavigation } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { PermissionService } from '@/app/core/permissions/permission.service';
+import { AcademicCatalogService } from '@/app/features/academic/academic.public-api';
 import { IdentityPermission } from '../../../permissions/permission.model';
 import { PrivilegeResponse } from '../../../models/identity-management.model';
 import { IdentityManagementService } from '../../../services/identity-management.service';
 import { UpdateUserRequest, User, UserProfileResponse } from '../../models/user.model';
+import { ProfileLabelPipe, profileLabel } from '../../../models/profile-label';
 import { UsersService } from '../../services/user.service';
 
 type ProfileOption = {
@@ -33,6 +36,7 @@ type ProfileOption = {
     standalone: true,
     imports: [
         CommonModule,
+        ProfileLabelPipe,
         FormsModule,
         ReactiveFormsModule,
         ButtonModule,
@@ -58,12 +62,14 @@ export class UserDetail implements OnInit {
     private readonly confirmationService = inject(ConfirmationService);
     private readonly permissionService = inject(PermissionService);
     private readonly fb = inject(FormBuilder);
+    private readonly catalog = inject(AcademicCatalogService);
 
     private readonly navigationScope = 'identity.users';
 
     readonly user = signal<User | null>(null);
     readonly allProfiles = signal<UserProfileResponse[]>([]);
     readonly allPrivileges = signal<PrivilegeResponse[]>([]);
+    readonly faculties = signal<{ label: string; value: string }[]>([]);
     readonly loading = signal(false);
     readonly loadingPrivileges = signal(false);
     readonly saving = signal(false);
@@ -86,9 +92,18 @@ export class UserDetail implements OnInit {
         this.permissionService.hasAnyPermission([IdentityPermission.UserDeleteAll])
     );
 
+    /** Accorder un privilège exige aussi d'en lire la liste. */
     readonly canManagePrivileges = computed(() =>
-        this.permissionService.hasAnyPermission([IdentityPermission.UserUpdateAll])
+        this.permissionService.hasAllPermissions([IdentityPermission.UserUpdateAll, IdentityPermission.PrivilegeReadAll])
     );
+
+    readonly facultyName = computed(() => {
+        const facultyId = this.user()?.faculty_id;
+        if (!facultyId) {
+            return null;
+        }
+        return this.faculties().find((faculty) => faculty.value === facultyId)?.label ?? null;
+    });
 
     readonly profileNameToId = computed(() => {
         const map = new Map<string, string>();
@@ -116,7 +131,7 @@ export class UserDetail implements OnInit {
         return this.allProfiles()
             .filter((profile) => !assigned.has(profile.name))
             .map((profile) => ({
-                label: profile.name,
+                label: profileLabel(profile.name),
                 value: profile.id
             }));
     });
@@ -137,7 +152,24 @@ export class UserDetail implements OnInit {
 
     readonly form = this.fb.nonNullable.group({
         username: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(30), Validators.pattern(/^[a-zA-Z][a-zA-Z0-9._-]{2,29}$/)]],
-        email: ['', [Validators.required, Validators.email]]
+        email: ['', [Validators.required, Validators.pattern(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+.[a-zA-Z]{2,}$/)]],
+        /** Facultatif. Toujours renvoyé : le backend remplace `faculty_id` à chaque modification. */
+        faculty_id: [null as string | null]
+    });
+
+    /** Précédent et Suivant dans la sous-barre, avec la position dans la liste. */
+    readonly navigation = computed<SubtopbarNavigation | null>(() => {
+        const state = this.navigationState();
+        if (!state) {
+            return null;
+        }
+        return {
+            position: state.label,
+            hasPrevious: !(!this.canGoPrevious() || this.loading()),
+            hasNext: !(!this.canGoNext() || this.loading()),
+            previous: () => this.goToPreviousUser(),
+            next: () => this.goToNextUser()
+        };
     });
 
     readonly actions = computed<SubtopbarAction[]>(() => [
@@ -147,20 +179,6 @@ export class UserDetail implements OnInit {
             severity: 'secondary',
             outlined: false,
             command: () => this.goToList()
-        },
-        {
-            label: 'Précédent',
-            icon: 'pi pi-chevron-left',
-            severity: 'secondary',
-            disabled: !this.canGoPrevious() || this.loading(),
-            command: () => this.goToPreviousUser()
-        },
-        {
-            label: 'Suivant',
-            icon: 'pi pi-chevron-right',
-            severity: 'secondary',
-            disabled: !this.canGoNext() || this.loading(),
-            command: () => this.goToNextUser()
         },
         ...(this.canUpdate()
             ? [
@@ -178,7 +196,10 @@ export class UserDetail implements OnInit {
     ngOnInit(): void {
         this.form.disable();
         this.loadProfiles();
-        this.loadPrivileges();
+        this.loadFaculties();
+        if (this.canManagePrivileges()) {
+            this.loadPrivileges();
+        }
 
         this.route.paramMap.subscribe((params) => {
             const userId = params.get('id');
@@ -194,6 +215,13 @@ export class UserDetail implements OnInit {
         this.usersService.getProfiles({ page: 0, size: 200, sort: ['name,asc'] }).subscribe({
             next: (response) => this.allProfiles.set(response.content),
             error: () => this.allProfiles.set([])
+        });
+    }
+
+    private loadFaculties(): void {
+        this.catalog.getFaculties().subscribe({
+            next: (faculties) => this.faculties.set(faculties.map((faculty) => ({ label: faculty.name, value: faculty.id }))),
+            error: () => this.faculties.set([])
         });
     }
 
@@ -216,7 +244,7 @@ export class UserDetail implements OnInit {
                     return;
                 }
 
-                this.showError(error.error?.detail ?? 'Impossible de charger les privilèges.');
+                this.showError(apiErrorMessage(error, 'Impossible de charger les privilèges.'));
             }
         });
     }
@@ -236,7 +264,7 @@ export class UserDetail implements OnInit {
             error: (error: HttpErrorResponse) => {
                 this.user.set(null);
                 this.loading.set(false);
-                this.showError(error.error?.detail ?? 'Impossible de charger l\'utilisateur.');
+                this.showError(apiErrorMessage(error, 'Impossible de charger l\'utilisateur.'));
             }
         });
     }
@@ -254,7 +282,8 @@ export class UserDetail implements OnInit {
             this.editing.set(false);
             this.form.reset({
                 username: currentUser.username,
-                email: currentUser.email
+                email: currentUser.email,
+                faculty_id: currentUser.faculty_id ?? null
             });
             this.form.disable();
             return;
@@ -272,7 +301,8 @@ export class UserDetail implements OnInit {
             return;
         }
 
-        const payload: UpdateUserRequest = this.form.getRawValue();
+        const raw = this.form.getRawValue();
+        const payload: UpdateUserRequest = { username: raw.username, email: raw.email, faculty_id: raw.faculty_id ?? null };
         this.saving.set(true);
         this.validationErrors.set({});
 
@@ -291,7 +321,7 @@ export class UserDetail implements OnInit {
                     this.validationErrors.set(error.error.invalid_fields);
                 }
 
-                this.showError(error.error?.detail ?? 'Impossible de mettre à jour l\'utilisateur.');
+                this.showError(apiErrorMessage(error, 'Impossible de mettre à jour l\'utilisateur.'));
             }
         });
     }
@@ -325,7 +355,7 @@ export class UserDetail implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.togglingStatus.set(false);
-                this.showError(error.error?.detail ?? 'Impossible de modifier le statut.');
+                this.showError(apiErrorMessage(error, 'Impossible de modifier le statut.'));
             }
         });
     }
@@ -355,7 +385,7 @@ export class UserDetail implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.assigningProfile.set(false);
-                this.showError(error.error?.detail ?? 'Impossible d\'assigner le profil.');
+                this.showError(apiErrorMessage(error, 'Impossible d\'assigner le profil.'));
             }
         });
     }
@@ -378,7 +408,7 @@ export class UserDetail implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.removingProfileName.set(null);
-                this.showError(error.error?.detail ?? 'Impossible de retirer le profil.');
+                this.showError(apiErrorMessage(error, 'Impossible de retirer le profil.'));
             }
         });
     }
@@ -406,7 +436,7 @@ export class UserDetail implements OnInit {
                 next: () => grantNext(index + 1),
                 error: (error: HttpErrorResponse) => {
                     this.grantingPrivilege.set(false);
-                    this.showError(error.error?.detail ?? 'Impossible d\'accorder le privilège.');
+                    this.showError(apiErrorMessage(error, 'Impossible d\'accorder le privilège.'));
                     this.reloadUserAuthorities(currentUser.id);
                 }
             });
@@ -475,7 +505,7 @@ export class UserDetail implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.revokingPrivilegeName.set(null);
-                this.showError(error.error?.detail ?? 'Impossible de révoquer le privilège.');
+                this.showError(apiErrorMessage(error, 'Impossible de révoquer le privilège.'));
             }
         });
     }
@@ -494,7 +524,7 @@ export class UserDetail implements OnInit {
                 void this.router.navigate(['/settings/identity/users']);
             },
             error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de supprimer l\'utilisateur.');
+                this.showError(apiErrorMessage(error, 'Impossible de supprimer l\'utilisateur.'));
             }
         });
     }
@@ -558,7 +588,8 @@ export class UserDetail implements OnInit {
         this.user.set(user);
         this.form.reset({
             username: user.username,
-            email: user.email
+            email: user.email,
+            faculty_id: user.faculty_id ?? null
         });
 
         if (!this.editing()) {

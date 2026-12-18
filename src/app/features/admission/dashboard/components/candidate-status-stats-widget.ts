@@ -1,7 +1,5 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
 import { ChartModule } from 'primeng/chart';
 
 import { PermissionService } from '@/app/core/permissions/permission.service';
@@ -11,10 +9,8 @@ import {
     DashboardStatCard
 } from '@/app/shared/ui/dashboard/dashboard-stat-card/dashboard-stat-card';
 
-import { CandidatureStatus } from '../../models/candidate.model';
-import { AdmissionPermission } from '../../permissions/permission.model';
+import { AdmissionResource } from '../../permissions/permission.model';
 import { CandidateService } from '../../services/candidate.service';
-import { formatCandidatureStatus } from '../../utils/candidate-format';
 
 @Component({
     selector: 'app-candidate-status-stats-widget',
@@ -75,9 +71,7 @@ export class CandidateStatusStatsWidget implements OnInit {
     readonly chartData = signal<Record<string, unknown> | null>(null);
 
     readonly canReadCandidates = computed(() =>
-        this.permissionService.hasAnyPermission([
-            AdmissionPermission.AdmissionCandidateReadAll
-        ])
+        this.permissionService.canManage(AdmissionResource.Candidate)
     );
 
     readonly chartOptions = {

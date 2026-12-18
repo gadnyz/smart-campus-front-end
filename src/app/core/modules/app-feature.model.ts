@@ -5,13 +5,14 @@ import { PermissionAwareItem, PermissionMode, PermissionValue } from '@/app/core
 
 export type DashboardWidgetSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
-export interface DashboardWidget {
+export interface DashboardWidget extends PermissionAwareItem {
     key: string;
     title: string;
     module: string;
-    component: Type<unknown>;
-    permissions?: readonly PermissionValue[];
-    mode?: PermissionMode;
+    /** Composant chargé avec l'application… */
+    component?: Type<unknown>;
+    /** …ou à la demande, seulement pour qui voit le widget (même principe que `loadComponent` d'une route). */
+    loadComponent?: () => Promise<Type<unknown>>;
     size?: DashboardWidgetSize;
     order?: number;
 }

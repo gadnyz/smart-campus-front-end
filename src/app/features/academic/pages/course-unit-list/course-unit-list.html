@@ -1,0 +1,108 @@
+<p-toast />
+
+<app-content-subtopbar kicker="Académique" title="Unités d’enseignement" [actions]="actions()" />
+
+<div class="card">
+    <p-table styleClass="stack-table" #dt [value]="units()" [loading]="loading()" [paginator]="true" [rows]="10"
+        [rowsPerPageOptions]="[10, 20, 50]" [globalFilterFields]="['code', 'promotions']" [rowHover]="true" dataKey="id"
+        responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} UE"
+        [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
+        <ng-template pTemplate="caption">
+            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div class="font-semibold text-xl">Liste des UE</div>
+                <div class="flex flex-col gap-3 md:flex-row md:items-center">
+                    @if (!facultyLocked()) {
+                    <p-select [options]="facultyOptions()" optionLabel="label" optionValue="value"
+                        [ngModel]="selectedFacultyId()" (ngModelChange)="onFacultyFilterChange($event)"
+                        [showClear]="true" placeholder="Choisir une faculté" [filter]="true"
+                        appendTo="body" class="w-full md:w-14rem" />
+                    } @else {
+                    <span class="text-sm text-color-secondary whitespace-nowrap"><i class="pi pi-building-columns mr-1"></i>{{ facultyOptions()[0]?.label }}</span>
+                    }
+
+                    <p-select [options]="programOptions()" optionLabel="label" optionValue="value"
+                        [ngModel]="selectedProgramId()" (ngModelChange)="onProgramFilterChange($event)"
+                        placeholder="Programme" [showClear]="true" appendTo="body" class="w-full md:w-14rem"
+                        [disabled]="!selectedFacultyId()" ariaLabel="Filtrer par programme" />
+                    <p-select [options]="programLevelOptions()" optionLabel="label" optionValue="value"
+                        [ngModel]="selectedProgramLevelId()" (ngModelChange)="onProgramLevelFilterChange($event)"
+                        placeholder="Niveau" [showClear]="true" appendTo="body" class="w-full md:w-12rem"
+                        [disabled]="!selectedProgramId()" ariaLabel="Filtrer par niveau" />
+                    <p-iconfield>
+                        <p-inputicon styleClass="pi pi-search" />
+                        <input pInputText type="text" placeholder="Rechercher..." (input)="onGlobalFilter(dt, $event)" />
+                    </p-iconfield>
+                </div>
+            </div>
+        </ng-template>
+        <ng-template pTemplate="header">
+            <tr>
+                <th pSortableColumn="code">Code <p-sortIcon field="code" /></th>
+                @if (promotionMode()) {
+                <th>Bloc</th>
+                <th pSortableColumn="courseCount">Cours <p-sortIcon field="courseCount" /></th>
+                <th pSortableColumn="credits">Crédits <p-sortIcon field="credits" /></th>
+                } @else {
+                <th>Promotions</th>
+                }
+                <th style="width: 10rem">Actions</th>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-unit>
+            <tr>
+                <td data-label="Code">{{ unit.code }}</td>
+                @if (promotionMode()) {
+                <td data-label="Bloc">{{ blocLabel(unit.bloc) }}</td>
+                <td data-label="Cours">{{ unit.courseCount }}</td>
+                <td data-label="Crédits">{{ unit.credits }}</td>
+                } @else {
+                <td data-label="Promotions">{{ unit.promotions || 'Aucune promotion' }}</td>
+                }
+                <td class="stack-actions">
+                    <div class="flex gap-2">
+                        <button pButton type="button" icon="pi pi-arrow-right" rounded outlined
+                            [attr.aria-label]="'Ouvrir l’UE ' + unit.code" (click)="openDetail(unit)"></button>
+                        @if (canUpdate()) {
+                        <button pButton type="button" icon="pi pi-pencil" rounded outlined
+                            [attr.aria-label]="'Modifier l’UE ' + unit.code" (click)="openEditDialog(unit)"></button>
+                        }
+                    </div>
+                </td>
+            </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+            <tr>
+                <td [attr.colspan]="promotionMode() ? 5 : 3">{{ emptyMessage() }}</td>
+            </tr>
+        </ng-template>
+    </p-table>
+</div>
+
+<p-dialog [header]="dialogTitle()" [visible]="dialogVisible()" (visibleChange)="dialogVisible.set($event)"
+    [modal]="true" [style]="{ width: '32rem' }">
+    <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="submit()">
+        @if (!facultyLocked()) {
+        <div>
+            <label class="block text-sm text-color-secondary mb-1">Faculté</label>
+            <p-select formControlName="faculty_id" [options]="facultyOptions()" optionLabel="label" optionValue="value"
+                appendTo="body" class="w-full" />
+        </div>
+        }
+        <div>
+            <label for="ue-code" class="block text-sm text-color-secondary mb-1">Code</label>
+            <input pInputText id="ue-code" formControlName="code" placeholder="UE-INFO-01" class="w-full" />
+        </div>
+        @if (editingInPromotion()) {
+        <div>
+            <label class="block text-sm text-color-secondary mb-1">Bloc dans cette promotion</label>
+            <p-select formControlName="knowledge_skills_bloc" [options]="blocOptions" optionLabel="label"
+                optionValue="value" appendTo="body" class="w-full" />
+        </div>
+        }
+        <div class="flex justify-end gap-2">
+            <button pButton type="button" label="Annuler" severity="secondary" outlined
+                (click)="closeDialog()"></button>
+            <button pButton type="submit" label="Enregistrer" icon="pi pi-save" [loading]="saving()"></button>
+        </div>
+    </form>
+</p-dialog>
