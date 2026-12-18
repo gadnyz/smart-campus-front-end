@@ -3,6 +3,5 @@ export const environment = {
     appName: 'Smart-campus',
     univesity: 'UNH',
     apiBaseUrl: '',
-    enableDebug: true,
-    SMARTCAMPUS_API_PASSWORD : 'admin@password'
+    enableDebug: true
 };

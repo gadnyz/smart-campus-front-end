@@ -1,0 +1,59 @@
+.timetable-calendar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+
+    .fc-day-today,
+    .fc-timegrid-col.fc-day-today {
+        background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
+    }
+
+    .fc-col-header-cell.fc-day-today,
+    .fc-col-header-cell.timetable-today {
+        background: var(--p-primary-100);
+        color: var(--p-primary-700);
+    }
+
+    /* Une couleur par type de séance, lisible dans les deux thèmes. */
+    .fc-event {
+        cursor: pointer;
+    }
+
+    .timetable-session-lecture {
+        --fc-event-bg-color: var(--p-primary-color);
+        --fc-event-border-color: var(--p-primary-color);
+    }
+
+    .timetable-session-practical-work {
+        --fc-event-bg-color: var(--p-teal-500);
+        --fc-event-border-color: var(--p-teal-500);
+    }
+
+    .timetable-session-exam {
+        --fc-event-bg-color: var(--p-red-500);
+        --fc-event-border-color: var(--p-red-500);
+    }
+
+    .timetable-session-test {
+        --fc-event-bg-color: var(--p-amber-500);
+        --fc-event-border-color: var(--p-amber-500);
+    }
+
+    &.timetable-current-range {
+        outline: 1px solid var(--p-primary-200);
+        outline-offset: 2px;
+    }
+}
+
+@media print {
+    .timetable-calendar {
+        app-timetable-toolbar {
+            display: none;
+        }
+
+        .fc {
+            height: auto;
+        }
+    }
+}

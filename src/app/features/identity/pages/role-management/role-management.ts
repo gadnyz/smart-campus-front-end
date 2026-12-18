@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,8 +12,9 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { Table, TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
+import { PrivilegeGroups } from '../../components/privilege-groups/privilege-groups';
+import { privilegeLabel } from '../../utils/privilege-label';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { IdentityPermission } from '../../permissions/permission.model';
@@ -40,10 +42,11 @@ type RoleTableRow = RoleResponse & {
         IconFieldModule,
         InputIconModule,
         MultiSelectModule,
-        TagModule,
-        ContentSubtopbar
+        ContentSubtopbar,
+        PrivilegeGroups
     ],
     templateUrl: './role-management.html',
+    styleUrl: './role-management.scss',
     providers: [ConfirmationService, MessageService]
 })
 export class RoleManagement implements OnInit {
@@ -77,7 +80,10 @@ export class RoleManagement implements OnInit {
         this.roles().map((role) => ({
             ...role,
             privilegesCount: role.privileges?.length ?? 0,
-            privilegesLabel: role.privileges?.length ? role.privileges.join(', ') : 'Aucun'
+            // Clés brutes et libellés lisibles : la recherche trouve « student » comme « Étudiants ».
+            privilegesLabel: role.privileges?.length
+                ? role.privileges.map((name) => `${name} ${privilegeLabel(name)}`).join(', ')
+                : 'Aucun'
         }))
     );
 
@@ -87,9 +93,11 @@ export class RoleManagement implements OnInit {
         return this.privileges()
             .filter((privilege) => !assigned.has(privilege.name))
             .map((privilege) => ({
-                label: privilege.name,
+                label: privilegeLabel(privilege.name),
+                name: privilege.name,
                 value: privilege.id
-            }));
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'fr'));
     });
 
     readonly canGoPreviousDetail = computed(() => this.detailIndex() > 0);
@@ -128,7 +136,10 @@ export class RoleManagement implements OnInit {
 
     ngOnInit(): void {
         this.loadRoles();
-        this.loadPrivileges();
+        // Les privilèges ne servent qu'à en ajouter : inutile de les charger en lecture seule.
+        if (this.canUpdateRoles()) {
+            this.loadPrivileges();
+        }
     }
 
     loadRoles(): void {
@@ -199,7 +210,7 @@ export class RoleManagement implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.creating.set(false);
-                this.showError(error.error?.detail ?? 'Impossible de créer le rôle.');
+                this.showError(apiErrorMessage(error, 'Impossible de créer le rôle.'));
             }
         });
     }
@@ -260,7 +271,7 @@ export class RoleManagement implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.attaching.set(false);
-                this.showError(error.error?.detail ?? 'Impossible d\'ajouter les privilèges.');
+                this.showError(apiErrorMessage(error, 'Impossible d\'ajouter les privilèges.'));
             }
         });
     }
@@ -283,7 +294,7 @@ export class RoleManagement implements OnInit {
             return 'Accès refusé : permission identity:privilege:read:all requise pour charger les privilèges.';
         }
 
-        return error.error?.detail ?? 'Impossible de charger les privilèges.';
+        return apiErrorMessage(error, 'Impossible de charger les privilèges.');
     }
 
     private showSuccess(detail: string): void {

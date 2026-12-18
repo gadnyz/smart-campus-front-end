@@ -4,10 +4,14 @@ import {
     HttpParams
 } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, map, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { Observable, forkJoin, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { PUBLIC_API_REQUEST } from '@/app/core/auth/interceptors/public-api.context';
+import { toApiParams } from '@/app/shared/http/api-params';
 import { environment } from '@/environments/environment';
+import { DOCUMENT_UPLOAD_POLICY, FileUploadService, UploadRejection, UploadState, uploadExtension } from '@/app/shared/upload';
 
 import {
     CandidateDocument,
@@ -22,7 +26,9 @@ import {
     DocumentUploadUrlResponse,
     PagedResponse,
     RejectCandidatureRequest,
-    SubmitCandidatureRequest
+    SubmitCandidatureRequest,
+    UpdateCandidatureRequest,
+    UpdateOwnCandidatureRequest
 } from '../models/candidate.model';
 
 type CandidateDocumentApi = Omit<CandidateDocument, 'document_type'> & {
@@ -55,35 +61,24 @@ type CandidateResponseApi = Omit<
 @Injectable({ providedIn: 'root' })
 export class CandidateService {
     private readonly http = inject(HttpClient);
+    private readonly fileUpload = inject(FileUploadService);
+    private mineRequest?: Observable<CandidateResponse>;
     private readonly baseUrl =
         `${environment.apiBaseUrl}/api/v1/candidates`;
 
     private readonly detailCache =
         new Map<string, CandidateResponse>();
 
+
     getAll(
         query: CandidateQuery = {}
     ): Observable<PagedResponse<CandidateListItem>> {
-        let params = new HttpParams();
-
-        if (query.status) {
-            params = params.set('status', query.status);
-        }
-
-        if (query.facultyId) {
-            params = params.set('facultyId', query.facultyId);
-        }
-
-        if (query.page !== undefined) {
-            params = params.set('page', query.page);
-        }
-
-        if (query.size !== undefined) {
-            params = params.set('size', query.size);
-        }
-
-        query.sort?.forEach((sort) => {
-            params = params.append('sort', sort);
+        const params = toApiParams({
+            status: query.status,
+            faculty_id: query.facultyId,
+            page: query.page,
+            size: query.size,
+            sort: query.sort ?? []
         });
 
         return this.http
@@ -209,18 +204,6 @@ export class CandidateService {
         );
     }
 
-    uploadDocument(
-        uploadUrl: string,
-        file: File
-    ): Observable<void> {
-        return this.http.put<void>(uploadUrl, file, {
-            headers: {
-                'Content-Type':
-                    file.type || 'application/octet-stream'
-            }
-        });
-    }
-
     confirmDocumentUpload(
         candidateId: string,
         payload: ConfirmDocumentRequest,
@@ -306,7 +289,7 @@ export class CandidateService {
             submitted_at:
                 candidate.submitted_at ??
                 candidate.candidature?.submitted_at ??
-                candidate.created_at
+                ''
         };
     }
 
@@ -366,6 +349,131 @@ export class CandidateService {
             ...document,
             document_type: documentType
         };
+    }
+
+    /**
+     * Dossier du candidat connecté (`GET /candidates/me`, `admission:candidate:read:own`) :
+     * `GET /candidates/{id}` est réservé au personnel.
+     */
+    getMine(force = false): Observable<CandidateResponse> {
+        const cached = this.detailCache.get('me');
+
+        if (cached && !force) {
+            return of(cached);
+        }
+
+        // Plusieurs widgets du tableau de bord le demandent ensemble : une seule requête à la fois.
+        this.mineRequest ??= this.http.get<CandidateResponseApi>(`${this.baseUrl}/me`).pipe(
+            map((c) => this.normalizeCandidate(c)),
+            tap((c) => {
+                this.detailCache.set(c.id, c);
+                this.detailCache.set('me', c);
+            }),
+            finalize(() => (this.mineRequest = undefined)),
+            shareReplay({ bufferSize: 1, refCount: true })
+        );
+        return this.mineRequest;
+    }
+
+    /** URL de lecture fraîche d'un document du candidat connecté. */
+    resolveOwnDocumentViewUrl(document: Pick<CandidateDocument, 'id'>): Observable<string> {
+        return this.http
+            .get<DocumentDownloadUrlResponse>(`${this.baseUrl}/me/documents/${document.id}/download-url`)
+            .pipe(map((response) => response.file_url));
+    }
+
+    /** Éditable tant que le dossier n’est ni validé ni rejeté. */
+    canEditOwn(status: CandidatureStatus | null | undefined): boolean {
+        return status === 'DRAFT' || status === 'PENDING';
+    }
+
+    /** Modification par le personnel (évaluateurs, administrateurs). */
+    update(id: string, payload: UpdateCandidatureRequest): Observable<CandidateResponse> {
+        return this.http.put<CandidateResponseApi>(`${this.baseUrl}/${id}`, payload).pipe(
+            map((c) => this.normalizeCandidate(c)),
+            tap((c) => this.detailCache.set(c.id, c))
+        );
+    }
+
+    // lire / mettre à jour « mon » dossier
+    updateMine(payload: UpdateOwnCandidatureRequest): Observable<CandidateResponse> {
+        return this.http
+            .put<CandidateResponseApi>(`${this.baseUrl}/me`, payload)
+            .pipe(
+                map((c) => this.normalizeCandidate(c)),
+                tap((c) => {
+                    this.detailCache.set(c.id, c);
+                    this.detailCache.set('me', c);
+                })
+            );
+    }
+
+
+    /**
+     * Envoie les pièces en parallèle : chacune est préparée (image réduite, PDF limité à
+     * 5 Mo), envoyée avec sa progression, puis confirmée. Une pièce en échec vaut `null`
+     * dans le résultat ; `onState` reçoit chaque étape et le motif d'un échec.
+     */
+    uploadDocuments(
+        candidateId: string,
+        files: Array<{ type: CandidateDocumentType; file: File }>,
+        onState?: (type: CandidateDocumentType, state: UploadState) => void
+    ): Observable<Array<ConfirmDocumentResponse | null>> {
+        if (!files.length) {
+            return of([]);
+        }
+        return forkJoin(
+            files.map(({ type, file }) => {
+                const report = (state: UploadState) => onState?.(type, state);
+                report({ phase: 'preparing', percent: 0 });
+                return this.fileUpload.prepare(file, DOCUMENT_UPLOAD_POLICY).pipe(
+                    switchMap((prepared) => this.uploadDocumentWithUrlRefresh(candidateId, type, prepared, report)),
+                    tap(() => report({ phase: 'done', percent: 100 })),
+                    catchError((error: unknown) => {
+                        report({
+                            phase: 'failed',
+                            percent: 0,
+                            message: error instanceof UploadRejection ? error.message : 'L’envoi a échoué. Réessayez.'
+                        });
+                        return of(null);
+                    })
+                );
+            })
+        );
+    }
+
+    /** Un envoi refusé pour une URL expirée (401, 403 ou réseau) est retenté une fois avec une nouvelle URL. */
+    private uploadDocumentWithUrlRefresh(
+        candidateId: string,
+        type: CandidateDocumentType,
+        file: File,
+        report: (state: UploadState) => void
+    ): Observable<ConfirmDocumentResponse> {
+        const runOnce = () =>
+            this.requestDocumentUploadUrl(candidateId, type, uploadExtension(file)).pipe(
+                switchMap((upload) =>
+                    this.fileUpload
+                        .put(upload.upload_url, file, (percent) => report({ phase: 'uploading', percent }))
+                        .pipe(
+                            tap(() => report({ phase: 'confirming', percent: 100 })),
+                            switchMap(() =>
+                                this.confirmDocumentUpload(candidateId, {
+                                    object_path: upload.object_path,
+                                    type
+                                })
+                            )
+                        )
+                )
+            );
+        return runOnce().pipe(
+            catchError((error: unknown) => {
+                const status = error instanceof HttpErrorResponse ? error.status : 0;
+                if (status !== 403 && status !== 401 && status !== 0) {
+                    throw error;
+                }
+                return runOnce();
+            })
+        );
     }
 }
 

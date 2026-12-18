@@ -72,10 +72,12 @@ export class IdentityManagementService {
         return this.http.get<PrivilegeResponse>(`${this.baseUrl}/privileges/${privilegeId}`);
     }
 
+    /** 409 si le nom existe déjà. */
     createPrivilege(payload: CreatePrivilegeRequest): Observable<PrivilegeResponse> {
         return this.http.post<PrivilegeResponse>(`${this.baseUrl}/privileges`, payload);
     }
 
+    /** Retire aussi l'autorité des rôles et des utilisateurs qui la portent. */
     deletePrivilege(privilegeId: string): Observable<void> {
         return this.http.delete<void>(`${this.baseUrl}/privileges/${privilegeId}`);
     }

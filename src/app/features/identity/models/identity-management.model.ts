@@ -28,15 +28,16 @@ export interface AddPrivilegesRequest {
     privilege_ids: string[];
 }
 
+/** `POST /privileges` : une autorité `module:ressource:action[:portée]`. */
+export interface CreatePrivilegeRequest {
+    name: string;
+}
+
 export interface PrivilegeResponse {
     id: string;
     name: string;
     created_at: string | null;
     updated_at: string | null;
-}
-
-export interface CreatePrivilegeRequest {
-    name: string;
 }
 
 export interface UserProfileResponse {

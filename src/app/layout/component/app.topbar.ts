@@ -11,14 +11,17 @@ import { ButtonModule } from 'primeng/button';
 import { MenuModule } from 'primeng/menu';
 import { LayoutService } from '@/app/layout/service/layout.service';
 import { CoreSettingsStore } from '@/app/core/settings/services/core-settings.store';
-import { filter, finalize } from 'rxjs';
+import { filter, finalize, interval } from 'rxjs';
+import { PopoverModule } from 'primeng/popover';
+import { NotificationInboxService } from '@/app/core/notifications/notification-inbox.service';
+import { NotificationFeed } from '@/app/shared/ui/notifications/notification-feed';
 import { OverlayBadgeModule } from 'primeng/overlaybadge';
 import { AuthService } from '@/app/core/auth/services/auth.service';
 
 @Component({
     selector: 'app-topbar',
     standalone: true,
-    imports: [RouterModule, CommonModule, ButtonModule, MenuModule, AvatarModule, BadgeModule, OverlayBadgeModule],
+    imports: [RouterModule, CommonModule, ButtonModule, MenuModule, AvatarModule, BadgeModule, OverlayBadgeModule, PopoverModule, NotificationFeed],
     template: `
         <header class="layout-topbar">
             <div class="layout-topbar-left">
@@ -33,6 +36,28 @@ import { AuthService } from '@/app/core/auth/services/auth.service';
             </div>
 
             <div class="layout-topbar-right">
+                <button
+                    type="button"
+                    class="layout-topbar-icon-button layout-topbar-notification"
+                    [attr.aria-label]="notificationsLabel()"
+                    (click)="notificationsPanel.toggle($event)"
+                >
+                    @if (inbox.hasUnread()) {
+                        <p-overlaybadge [value]="unreadBadge()" severity="danger" styleClass="layout-topbar-overlay-badge">
+                            <i class="pi pi-bell"></i>
+                        </p-overlaybadge>
+                    } @else {
+                        <i class="pi pi-bell"></i>
+                    }
+                </button>
+
+                <p-popover #notificationsPanel appendTo="body" styleClass="layout-topbar-notifications-panel">
+                    <!-- Rechargée à chaque ouverture : le contenu n'existe que panneau ouvert. -->
+                    <div class="layout-topbar-notifications-feed">
+                        <app-notification-feed [size]="10" />
+                    </div>
+                </p-popover>
+
                 <button type="button" class="layout-topbar-avatar-button" aria-label="Profil utilisateur" (click)="userMenu.toggle($event)">
                     @if (avatarUrl(); as url) {
                         <img
@@ -59,8 +84,16 @@ export class AppTopbar {
 
     readonly brand = this.coreSettingsStore.brand;
 
-    readonly notificationCount = 5;
     readonly currentUser = this.authService.currentUser;
+    readonly inbox = inject(NotificationInboxService);
+    readonly unreadBadge = computed(() => {
+        const count = this.inbox.unreadCount() ?? 0;
+        return count > 99 ? '99+' : String(count);
+    });
+    readonly notificationsLabel = computed(() => {
+        const count = this.inbox.unreadCount() ?? 0;
+        return count ? `Notifications, ${count} non lue${count > 1 ? 's' : ''}` : 'Notifications';
+    });
     readonly avatarLoadFailed = signal(false);
 
     readonly avatarUrl = computed(() => {
@@ -77,6 +110,15 @@ export class AppTopbar {
     });
 
     constructor() {
+        // Compteur des non-lus : à l'ouverture, puis toutes les deux minutes quand l'onglet est visible.
+        this.inbox.refreshUnreadCount();
+        interval(120_000)
+            .pipe(
+                filter(() => typeof document === 'undefined' || document.visibilityState === 'visible'),
+                takeUntilDestroyed()
+            )
+            .subscribe(() => this.inbox.refreshUnreadCount());
+
         effect(() => {
             this.currentUser()?.avatar_url;
             this.avatarLoadFailed.set(false);
@@ -98,44 +140,6 @@ export class AppTopbar {
     onAvatarImageError(): void {
         this.avatarLoadFailed.set(true);
     }
-
-    readonly notificationMenuItems: MenuItem[] = [
-        {
-            label: 'Nouvelle demande de création utilisateur',
-            icon: '',
-            command: () => {
-                void this.router.navigate(['/settings/identity/users/new']);
-            }
-        },
-        {
-            label: 'Mot de passe réinitialisé avec succès',
-            icon: '',
-            command: () => {
-                void this.router.navigate(['/settings/identity/users']);
-            }
-        },
-        {
-            label: 'Profil mis à jour',
-            icon: '',
-            command: () => {
-                void this.router.navigate(['/identity/profile']);
-            }
-        },
-        {
-            label: 'Préférences modifiées',
-            icon: 'g',
-            command: () => {
-                void this.router.navigate(['/identity/preferences']);
-            }
-        },
-        {
-            label: 'Nouvelle connexion détectée',
-            icon: '',
-            command: () => {
-                void this.router.navigate(['/identity/profile']);
-            }
-        }
-    ];
 
     readonly userMenuItems: MenuItem[] = [
         {

@@ -1,0 +1,76 @@
+<p-toast />
+
+<app-content-subtopbar kicker="Planification" title="Liste des horaires" [actions]="actions" />
+
+<div class="card flex flex-col gap-3">
+    <p-selectbutton
+        [options]="statusOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="status()"
+        (ngModelChange)="onStatusChange($event)"
+        [allowEmpty]="false"
+        ariaLabelledBy="pending-status"
+    />
+    <span id="pending-status" class="sr-only">Statut des horaires affichés</span>
+
+    @if (loadError()) {
+        <div class="flex flex-wrap items-center gap-3" role="alert">
+            <span>{{ loadError() }}</span>
+            <p-button label="Réessayer" severity="secondary" [outlined]="true" (onClick)="reload()" />
+        </div>
+    }
+
+    <p-table
+        [value]="timetables()"
+        [lazy]="true"
+        [first]="first()"
+        (onLazyLoad)="onLazyLoad($event)"
+        [loading]="loading()"
+        [paginator]="true"
+        [rows]="pageSize"
+        [totalRecords]="totalRecords()"
+        [showCurrentPageReport]="true"
+        currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} horaires"
+        [rowHover]="true"
+        dataKey="id"
+        [tableStyle]="{ 'min-width': '40rem' }"
+        styleClass="timetable-stack"
+    >
+        <ng-template pTemplate="header">
+            <tr>
+                <th style="width: 12rem">Date</th>
+                <th>Promotion</th>
+                <th style="width: 8rem">Statut</th>
+                <th style="width: 6rem">Actions</th>
+            </tr>
+        </ng-template>
+
+        <ng-template pTemplate="body" let-timetable>
+            @let promotion = { name: timetable.program_level_name } | promotionLabel: timetable.program_name;
+            <tr>
+                <td data-label="Date">{{ formatWeekStart(timetable.week_start) }}</td>
+                <td data-label="Promotion">{{ promotion }}</td>
+                <td data-label="Statut"><p-tag [value]="statusLabel(timetable.status)" [severity]="statusSeverity(timetable.status)" /></td>
+                <td class="stack-actions">
+                    @if (canEdit()) {
+                        @let validated = timetable.status === 'VALIDATED';
+                        <p-button
+                            [icon]="validated ? 'pi pi-eye' : 'pi pi-pencil'"
+                            [rounded]="true"
+                            [outlined]="true"
+                            (onClick)="edit(timetable)"
+                            [ariaLabel]="(validated ? 'Ouvrir l’horaire ' : 'Modifier l’horaire ') + promotion + ' du ' + formatWeekStart(timetable.week_start)"
+                        />
+                    }
+                </td>
+            </tr>
+        </ng-template>
+
+        <ng-template pTemplate="emptymessage">
+            <tr>
+                <td colspan="4">{{ emptyMessage() }}</td>
+            </tr>
+        </ng-template>
+    </p-table>
+</div>

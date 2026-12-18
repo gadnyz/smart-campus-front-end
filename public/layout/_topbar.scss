@@ -110,12 +110,20 @@
     .p-badge {
         // min-width: 1rem;
         // height: 1rem;
+        min-width: 1rem;
+        height: 1rem;
         padding: 0 0.25rem;
-        font-size: 0.20rem;
+        font-size: 0.625rem;
         line-height: 1rem;
         // border-radius: 999px;
         // transform: translate(35%, -35%);
     }
+}
+
+.layout-topbar-notifications-feed {
+    width: min(24rem, calc(100vw - 2rem));
+    max-height: min(32rem, 70vh);
+    overflow-y: auto;
 }
 
 .layout-topbar-avatar.p-avatar {

@@ -1,0 +1,75 @@
+@use '../../../../../shared/ui/styles/stacked-table' as stacked;
+
+.timetable-form-header {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+}
+
+.timetable-form-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--p-content-border-color);
+}
+
+/* Statut au coin supérieur droit, message d'erreur éventuel à sa gauche. */
+.timetable-form-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+.timetable-form-top p {
+    margin-right: auto;
+}
+
+.session-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.session-form-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 1rem;
+}
+
+/* Début → Fin sur une ligne, comme dans Teams. */
+.session-form-time {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.session-form-time-separator {
+    padding-bottom: 0.6rem;
+    color: var(--p-text-muted-color);
+}
+
+/* Erreur d'un champ, juste en dessous. */
+.field-error {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--p-red-500);
+    font-size: 0.875rem;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+:host ::ng-deep .timetable-line-issues td {
+    padding-top: 0;
+    border-top: none;
+}
+
+// Téléphone : une carte par session plutôt qu'un tableau de 48rem à faire défiler.
+@include stacked.stacked-table('.timetable-stack');

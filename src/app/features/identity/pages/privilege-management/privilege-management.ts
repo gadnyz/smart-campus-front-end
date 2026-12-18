@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,13 +11,29 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { Table, TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { IdentityPermission } from '../../permissions/permission.model';
 import { PrivilegeResponse } from '../../models/identity-management.model';
 import { IdentityManagementService } from '../../services/identity-management.service';
+import { SCOPE_SEVERITIES, describePrivilege } from '../../utils/privilege-label';
 
+/** Une autorité `module:ressource:action`, suivie ou non d'une portée. */
+export const PRIVILEGE_NAME_PATTERN = /^[a-z][a-z-]*(:[a-z][a-z-]*){2,3}$/;
+
+type PrivilegeRow = PrivilegeResponse & {
+    groupLabel: string;
+    actionLabel: string;
+    scopeLabel: string | null;
+    scopeSeverity: string;
+};
+
+/**
+ * Catalogue des privilèges : les autorités que les rôles regroupent. On en crée pour une
+ * nouvelle ressource ou portée, on en supprime une obsolète ; leur attribution se fait par les rôles.
+ */
 @Component({
     selector: 'app-privilege-management',
     standalone: true,
@@ -31,9 +48,11 @@ import { IdentityManagementService } from '../../services/identity-management.se
         InputTextModule,
         IconFieldModule,
         InputIconModule,
+        TagModule,
         ContentSubtopbar
     ],
     templateUrl: './privilege-management.html',
+    styleUrl: './privilege-management.scss',
     providers: [ConfirmationService, MessageService]
 })
 export class PrivilegeManagement implements OnInit {
@@ -49,24 +68,34 @@ export class PrivilegeManagement implements OnInit {
     readonly deletingId = signal<string | null>(null);
     readonly createDialogVisible = signal(false);
 
-    readonly canCreate = computed(() =>
-        this.permissionService.hasAnyPermission([IdentityPermission.PrivilegeCreateAll])
-    );
+    readonly canDelete = computed(() => this.permissionService.hasAnyPermission([IdentityPermission.PrivilegeDeleteAll]));
 
-    readonly canDelete = computed(() =>
-        this.permissionService.hasAnyPermission([IdentityPermission.PrivilegeDeleteAll])
+    readonly rows = computed<PrivilegeRow[]>(() =>
+        this.privileges()
+            .map((privilege) => {
+                const description = describePrivilege(privilege.name);
+                return {
+                    ...privilege,
+                    groupLabel: description.group === privilege.name ? '—' : description.groupLabel,
+                    actionLabel: description.actionLabel,
+                    scopeLabel: description.scopeLabel,
+                    scopeSeverity: description.scope ? SCOPE_SEVERITIES[description.scope] : 'secondary'
+                };
+            })
+            .sort((a, b) => a.name.localeCompare(b.name))
     );
 
     readonly createForm = this.fb.nonNullable.group({
-        name: ['', [Validators.required, Validators.minLength(2)]]
+        name: ['', [Validators.required, Validators.pattern(PRIVILEGE_NAME_PATTERN)]]
     });
+
+    /** Lecture de l'autorité saisie, pour vérifier avant de créer. */
+    readonly preview = signal<string | null>(null);
 
     readonly actions = computed<SubtopbarAction[]>(() => [
         {
             label: 'Nouveau',
             icon: 'pi pi-plus',
-            severity: 'info',
-            outlined: false,
             command: () => this.openCreateDialog(),
             permissions: [IdentityPermission.PrivilegeCreateAll],
             mode: 'any'
@@ -75,33 +104,19 @@ export class PrivilegeManagement implements OnInit {
 
     ngOnInit(): void {
         this.loadPrivileges();
-    }
-
-    loadPrivileges(): void {
-        this.loading.set(true);
-
-        this.identityService.getAllPrivileges().subscribe({
-            next: (privileges) => {
-                this.privileges.set(privileges);
-                this.loading.set(false);
-            },
-            error: (error: HttpErrorResponse) => {
-                this.privileges.set([]);
-                this.loading.set(false);
-
-                const detail =
-                    error.status === 403
-                        ? 'Accès refusé : permission identity:privilege:read:all requise.'
-                        : (error.error?.detail ?? 'Impossible de charger les privilèges.');
-
-                this.showError(detail);
+        this.createForm.controls.name.valueChanges.subscribe((name) => {
+            const value = name.trim();
+            if (!PRIVILEGE_NAME_PATTERN.test(value)) {
+                this.preview.set(null);
+                return;
             }
+            const description = describePrivilege(value);
+            this.preview.set(`${description.groupLabel} — ${description.actionLabel}${description.scopeLabel ? ` (${description.scopeLabel})` : ''}`);
         });
     }
 
     onGlobalFilter(table: Table, event: Event): void {
-        const value = (event.target as HTMLInputElement).value;
-        table.filterGlobal(value, 'contains');
+        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
     }
 
     openCreateDialog(): void {
@@ -109,43 +124,36 @@ export class PrivilegeManagement implements OnInit {
         this.createDialogVisible.set(true);
     }
 
-    closeCreateDialog(): void {
-        this.createDialogVisible.set(false);
-    }
-
-    isCreateInvalid(): boolean {
-        const control = this.createForm.controls.name;
-        return control.invalid && (control.dirty || control.touched);
-    }
-
     submitCreate(): void {
-        if (this.createForm.invalid) {
+        const name = this.createForm.controls.name.value.trim();
+        this.createForm.controls.name.setValue(name);
+        if (this.createForm.invalid || this.creating()) {
             this.createForm.markAllAsTouched();
             return;
         }
-
+        if (this.privileges().some((privilege) => privilege.name === name)) {
+            this.createForm.controls.name.setErrors({ duplicate: true });
+            return;
+        }
         this.creating.set(true);
-
-        this.identityService.createPrivilege(this.createForm.getRawValue()).subscribe({
+        this.identityService.createPrivilege({ name }).subscribe({
             next: (privilege) => {
-                this.privileges.set(
-                    [...this.privileges(), privilege].sort((a, b) => a.name.localeCompare(b.name))
-                );
                 this.creating.set(false);
                 this.createDialogVisible.set(false);
-                this.showSuccess(`Privilège ${privilege.name} créé avec succès.`);
+                this.privileges.update((items) => [...items, privilege]);
+                this.showSuccess(`Privilège ${privilege.name} créé. Ajoutez-le à un rôle pour l’attribuer.`);
             },
             error: (error: HttpErrorResponse) => {
                 this.creating.set(false);
-                this.showError(error.error?.detail ?? 'Impossible de créer le privilège.');
+                this.showError(apiErrorMessage(error, 'Impossible de créer le privilège.'));
             }
         });
     }
 
-    confirmDelete(privilege: PrivilegeResponse): void {
+    confirmDelete(privilege: PrivilegeRow): void {
         this.confirmationService.confirm({
-            message: `Voulez-vous vraiment supprimer le privilège ${privilege.name} ?`,
-            header: 'Confirmation',
+            header: 'Supprimer le privilège',
+            message: `Supprimer ${privilege.name} ? Les rôles qui le contiennent et les utilisateurs qui le portent le perdront.`,
             icon: 'pi pi-exclamation-triangle',
             acceptLabel: 'Supprimer',
             rejectLabel: 'Annuler',
@@ -155,31 +163,43 @@ export class PrivilegeManagement implements OnInit {
         });
     }
 
-    private deletePrivilege(privilege: PrivilegeResponse): void {
+    private deletePrivilege(privilege: PrivilegeRow): void {
         if (this.deletingId()) {
             return;
         }
-
         this.deletingId.set(privilege.id);
-
         this.identityService.deletePrivilege(privilege.id).subscribe({
             next: () => {
-                this.privileges.set(this.privileges().filter((item) => item.id !== privilege.id));
                 this.deletingId.set(null);
-                this.showSuccess('Privilège supprimé avec succès.');
+                this.privileges.update((items) => items.filter((item) => item.id !== privilege.id));
+                this.showSuccess(`Privilège ${privilege.name} supprimé.`);
             },
             error: (error: HttpErrorResponse) => {
                 this.deletingId.set(null);
-                this.showError(error.error?.detail ?? 'Impossible de supprimer le privilège.');
+                this.showError(apiErrorMessage(error, 'Impossible de supprimer le privilège.'));
+            }
+        });
+    }
+
+    private loadPrivileges(): void {
+        this.loading.set(true);
+        this.identityService.getAllPrivileges().subscribe({
+            next: (privileges) => {
+                this.privileges.set(privileges);
+                this.loading.set(false);
+            },
+            error: (error: HttpErrorResponse) => {
+                this.loading.set(false);
+                this.showError(apiErrorMessage(error, 'Impossible de charger les privilèges.'));
             }
         });
     }
 
     private showSuccess(detail: string): void {
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail, life: 3000 });
+        this.messageService.add({ severity: 'success', summary: 'Succès', detail, life: 4000 });
     }
 
     private showError(detail: string): void {
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail, life: 3000 });
+        this.messageService.add({ severity: 'error', summary: 'Erreur', detail, life: 5000 });
     }
 }

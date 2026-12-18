@@ -1,5 +1,5 @@
 <p-toast />
-<app-content-subtopbar kicker="Compte utilisateur" title="Mon profil" [actions]="actions()" />
+<app-content-subtopbar kicker="Mon compte" title="Mon profil" [actions]="actions()" />
 @if (loading()) {
 <div class="card">Chargement...</div>
 } @else if (user(); as currentUser) {
@@ -33,7 +33,7 @@
                             }
                         </button>
 
-                        <input #avatarInput type="file" hidden accept=".png,.jpg,image/png,image/jpeg"
+                        <input #avatarInput type="file" hidden accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
                             (change)="onAvatarInputChange($event)" />
                     </div>
 
@@ -42,6 +42,11 @@
                             {{ currentUser.username }}
                         </div>
                         <div class="text-color-secondary">{{ currentUser.email }}</div>
+                        @if (avatarUploadPercent() !== null) {
+                        <div class="avatar-upload-progress" role="status" [attr.aria-label]="'Envoi de la photo : ' + avatarUploadPercent() + ' %'">
+                            <p-progressbar [value]="avatarUploadPercent()!" [showValue]="false" />
+                        </div>
+                        }
                     </div>
                 </div>
 
@@ -78,7 +83,7 @@
                     @if (currentUser.profiles.length) {
                     <div class="flex flex-wrap gap-1 mb-4">
                         @for (profile of currentUser.profiles; track profile) {
-                        <p-tag [value]="profile" severity="info" />
+                        <p-tag [value]="profile | profileLabel" severity="info" />
                         }
                     </div>
                     } @else {
