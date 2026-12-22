@@ -110,7 +110,22 @@ Cliquez sur une UE pour ouvrir sa fiche. Elle affiche le **Total crédits de l'U
 
 **Résultat attendu :** le message « Cours … créé. » s'affiche. Pour rattacher le cours à une UE, ouvrez la fiche de l'UE.
 
-La liste affiche **Code**, **Nom**, **Crédits** et **Description**. Choisissez une faculté, un programme et un niveau pour voir les cours d'une promotion.
+La liste affiche **Code**, **Nom** et **Crédits** ; la **Description** s'ajoute avec le bouton **Colonnes**. Choisissez une faculté, un programme et un niveau pour voir les cours d'une promotion. Cochez des cours pour n'imprimer ou n'exporter qu'eux (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des cours
+
+1. Dans la barre d'outils de la liste, cliquez sur **Importer**, puis téléchargez le modèle.
+2. Remplissez une ligne par cours : **Code** (20 caractères au plus), **Nom**, **Description**, **Crédits** (nombre entier) et **Faculté** (par son code, par exemple FSI, ou son nom). Un compte limité à sa faculté n'a pas de colonne **Faculté**.
+3. Chargez le fichier, corrigez les lignes signalées, puis lancez l'import.
+
+**Résultat attendu :** un cours est créé au catalogue pour chaque ligne valide. Un code déjà utilisé est refusé par le serveur, avec son motif sur la ligne concernée.
+
+### Dupliquer un cours
+
+1. Sur la ligne du cours, cliquez sur l'icône **Dupliquer** (deux feuilles).
+2. La confirmation indique le code de la copie : le code d'origine suivi de « -COPIE » (« -COPIE2 » s'il est déjà pris). Cliquez sur **Dupliquer**.
+
+**Résultat attendu :** le message « INF-101 dupliqué : INF-101-COPIE. » s'affiche et la copie apparaît dans la liste, avec la même faculté, le même nom, la même description et les mêmes crédits. Les rattachements aux UE et les intervenants ne sont pas copiés. Ouvrez la copie pour corriger son code et son nom. Si le code de la copie est déjà pris, le dialogue **Dupliquer …** s'ouvre prérempli pour en saisir un autre.
 
 ### La fiche d'un cours
 

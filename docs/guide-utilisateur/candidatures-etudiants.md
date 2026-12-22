@@ -74,7 +74,7 @@ Menu **Académique › Étudiants**.
 
 ![Liste des étudiants avec les filtres par faculté, programme et promotion](../assets/captures/candidatures/etudiants-liste.png)
 
-La **Liste des étudiants** affiche par défaut **Étudiant**, **Matricule**, **Promotion**, **Faculté** et **E-mail**. Le bouton **Colonnes** ajoute par exemple **Genre**, **Nationalité** ou **Téléphone**. La recherche accepte un nom, un matricule ou une promotion. Restreignez la liste avec **Toutes les facultés**, **Programme** et **Promotion**. Les boutons **Imprimer** et **Exporter en Excel** reprennent la liste affichée.
+La liste de l'écran **Étudiants** affiche par défaut **Étudiant**, **Matricule**, **Promotion**, **Faculté** et **E-mail**. Le bouton **Colonnes** ajoute par exemple **Genre**, **Nationalité** ou **Téléphone**. La recherche accepte un nom, un matricule ou une promotion. Restreignez la liste avec **Toutes les facultés**, **Programme** et **Promotion**. Les étudiants sont classés par nom (nom de famille, puis prénom). Les boutons **Imprimer** et **Exporter en Excel** reprennent la liste affichée ; une première colonne **N°** numérote les lignes. Pour n'imprimer ou n'exporter que certains étudiants, cochez-les : le bouton devient « Imprimer la sélection (3) » et l'impression indique « Sélection : 3 éléments sur 42 ». Changer la recherche, les filtres, la faculté, le programme ou la promotion décoche tout. Le fichier Excel est un tableau brut : la première ligne porte les noms des colonnes, sans titre ni mise en forme.
 
 Si la base compte beaucoup d'étudiants, seuls les premiers sont chargés. Un message l'indique : choisissez alors une faculté, un programme ou une promotion.
 

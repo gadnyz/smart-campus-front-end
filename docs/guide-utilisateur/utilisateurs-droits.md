@@ -45,7 +45,7 @@ Certains comptes sont créés automatiquement : celui d'un candidat à l'envoi d
 
 ![Liste des utilisateurs ; noms d'utilisateur et e-mails masqués](../assets/captures/utilisateurs-droits/utilisateurs-liste.png)
 
-La **Liste des utilisateurs** affiche : **Nom d'utilisateur**, **Email**, **Profils** et **Dernière connexion** (« Jamais » pour un compte qui ne s'est jamais connecté). La colonne **Actif** est masquée par défaut : ajoutez-la depuis le choix des colonnes.
+La liste de l'écran **Utilisateurs** affiche : **Nom d'utilisateur**, **Email**, **Profils** et **Dernière connexion** (« Jamais » pour un compte qui ne s'est jamais connecté). La colonne **Actif** est masquée par défaut : ajoutez-la depuis le choix des colonnes.
 
 La barre d'outils de la liste permet de rechercher (nom d'utilisateur, e-mail ou profil), de filtrer, de choisir les colonnes, d'imprimer, d'exporter vers Excel et d'actualiser. L'impression et l'export reprennent les lignes filtrées et les colonnes affichées ; une première colonne **N°** numérote les lignes dans l'ordre de l'écran.
 

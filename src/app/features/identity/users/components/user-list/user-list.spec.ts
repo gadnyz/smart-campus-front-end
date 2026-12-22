@@ -207,13 +207,15 @@ describe('UserList', () => {
             component.selected.set([users[0]]);
             fixture.detectChanges();
             const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-            expect(text).toContain("L'impression et l'export porteront sur la sélection");
+            expect(text).not.toContain('impression');
             expect(component.bulkActions()).toEqual([]);
         });
 
         it('should show the bar only with a selection, and clear it when the filters change', async () => {
             await setup(['identity:user:delete:all']);
-            expect((fixture.nativeElement as HTMLElement).textContent).toContain('Liste des utilisateurs');
+            // Pas de titre au-dessus du tableau : le nom de l'écran est dans la sous-barre.
+            expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Liste des utilisateurs');
+            expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('sélectionné');
             component.selected.set([users[0]]);
             fixture.detectChanges();
             expect((fixture.nativeElement as HTMLElement).textContent).toContain('1 utilisateur sélectionné');

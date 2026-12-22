@@ -89,8 +89,8 @@ Choisir le bon `type` (`text`, `number`, `date`, `enum`, `boolean`) : il déterm
 1. `<p-toast />`, puis `<p-confirmdialog />` si la suppression est permise.
 2. `<app-content-subtopbar kicker="…" title="…" [actions]="actions()" />`, avec l'action « Nouveau … » protégée par permission.
 3. `<p-table styleClass="stack-table">` avec : `[value]="filtered()"`, `[loading]`, pagination (10 / 20 / 50), `dataKey="id"`, `[rowHover]`, `currentPageReportTemplate` en français, `[tableStyle]="{ 'min-width': … }"`.
-4. Le **caption** contient le titre de la liste, puis :
-   - `<app-table-toolbar title storageKey="<module>.<entite>" [columns] [rows]="printedRows()" [query]="query()" [refreshing]="loading()" [importConfig]="importConfig()" [(visibleKeys)] (refresh)="load()" />`
+4. **Pas de titre au-dessus du tableau** : aucun « Liste des UE », « Liste des étudiants »… Le nom de l'écran est déjà dans la sous-barre (`app-content-subtopbar`) ; le tableau vient directement. Le **caption** contient seulement les outils, alignés à droite :
+   - `<app-table-toolbar title="Liste des <entités>" storageKey=` — l'entrée `title` reste renseignée : elle n'est pas affichée à l'écran, elle sert au titre du document imprimé, au nom du fichier exporté et à l'`aria-label` de la barre d'outils ;"<module>.<entite>" [columns] [rows]="printedRows()" [query]="query()" [refreshing]="loading()" [importConfig]="importConfig()" [(visibleKeys)] (refresh)="load()" />`
    - `<app-data-filter [columns] [rows]="items()" [(query)] searchPlaceholder="…" />`
 5. En-tête et corps générés par `@for (column of shownList())`. Cellule : `cellText(column, row) || '—'`, avec `[attr.data-label]="column.label"` pour l'affichage mobile. Rendus spéciaux en `@if (column.key === '…')`.
 6. Dernière colonne d'actions de ligne (`row-actions-cell`, en-tête `sr-only`) : boutons icônes avec `aria-label` explicite (« Modifier <nom> »), chacun conditionné par sa permission.
@@ -106,7 +106,7 @@ Choisir le bon `type` (`text`, `number`, `date`, `enum`, `boolean`) : il déterm
 
 **Brique commune.** Vérifier si `shared/data-table/bulk-actions` (ou équivalent) existe. S'il n'existe pas, **le signaler et demander** s'il faut le créer d'abord dans `shared/` (recommandé), plutôt que d'écrire la barre dans la page. Contrat attendu de la brique :
 - entrées `count` (nombre sélectionné) et `actions: BulkAction[]` (`label`, `icon`, `severity`, `permissions`, `command`) ; sortie `clear` ;
-- affichée dans le caption, à la place de la ligne de titre, **seulement** quand `count > 0` : « 3 éléments sélectionnés », les boutons d'actions autorisées, puis « Désélectionner ». Si l'utilisateur n'a droit à aucune action groupée, la barre affiche quand même le nombre, « L'impression et l'export porteront sur la sélection » et « Désélectionner » ;
+- affichée dans le caption, au-dessus de la recherche (à gauche de la barre d'outils), **seulement** quand `count > 0` : « 3 éléments sélectionnés », les boutons d'actions autorisées, puis « Désélectionner ». Si l'utilisateur n'a droit à aucune action groupée, la barre affiche seulement le nombre et « Désélectionner », sans autre mention ;
 - zone `aria-live="polite"` pour annoncer le nombre sélectionné.
 
 **Suppression groupée** (modèle pour toute action groupée) :
@@ -207,6 +207,7 @@ Si on demande de vérifier ou de mettre à niveau une liste existante, **ne rien
 ## Checklist finale
 
 - [ ] Colonnes déclarées une seule fois (`ColumnDef`), colonne principale `hideable: false`, optionnelles `visible: false`
+- [ ] Pas de titre « Liste des … » au-dessus du tableau (le nom est dans la sous-barre) ; `title` de la barre d'outils renseigné pour l'impression et l'export
 - [ ] Choix des colonnes avec `storageKey` unique
 - [ ] Recherche et filtres avancés (`app-data-filter`)
 - [ ] Impression et export Excel sur les lignes filtrées (sans sélection)

@@ -23,8 +23,8 @@ export interface BulkLabels {
 }
 
 /**
- * La barre de la sélection, à poser dans le caption du tableau. Les cases servent aussi à choisir
- * les lignes à imprimer : sans action autorisée, la barre le rappelle. Elle n'affiche rien tant que
+ * La barre de la sélection, à poser dans le caption du tableau : le nombre de lignes cochées, les
+ * actions autorisées (aucune possible : rien d'autre), puis « Désélectionner ». Elle n'affiche rien tant que
  * rien n'est coché ; la page masque alors son titre quand `count > 0`. La zone reste dans la page
  * (`aria-live`) pour que les lecteurs d'écran annoncent le nombre de lignes cochées.
  */
@@ -38,9 +38,6 @@ export interface BulkLabels {
             @if (count() > 0) {
             <div class="bulk-actions-bar" role="toolbar" [attr.aria-label]="'Actions sur la sélection'">
                 <span class="bulk-actions-count">{{ countLabel() }}</span>
-                @if (!allowedActions().length) {
-                <span class="bulk-actions-hint">L'impression et l'export porteront sur la sélection</span>
-                }
                 @for (action of allowedActions(); track action.label) {
                 <p-button [label]="action.label" [icon]="action.icon" [severity]="action.severity ?? 'secondary'" size="small"
                     [outlined]="true" [disabled]="disabled()" (onClick)="action.command()" />
@@ -58,9 +55,6 @@ export interface BulkLabels {
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 0.5rem;
-            }
-            .bulk-actions-hint {
-                color: var(--p-text-muted-color);
             }
             .bulk-actions-count {
                 font-weight: 600;

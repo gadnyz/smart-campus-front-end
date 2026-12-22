@@ -1,18 +1,21 @@
 <p-toast />
+<p-confirmdialog />
 
 <app-content-subtopbar kicker="Académique" title="Cours" [actions]="actions()" />
 
 <div class="card">
     <p-table styleClass="stack-table" #dt [value]="list.rows()" [loading]="loading()" [paginator]="true" [rows]="10"
         [rowsPerPageOptions]="[10, 20, 50]" [rowHover]="true" dataKey="id"
+        [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true"
         responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} cours"
         [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
         <ng-template pTemplate="caption">
             <div class="flex flex-col gap-3">
                 <div class="flex items-center justify-between gap-3">
-                    <div class="font-semibold text-xl">Liste des cours</div>
-                    <app-table-toolbar title="Liste des cours" storageKey="academic.courses" [columns]="list.columns" [rows]="list.rows()"
-                        [query]="list.query()" [refreshing]="loading()" [(visibleKeys)]="list.visibleKeys" (refresh)="reload()" />
+                    <app-bulk-actions [count]="selected().length" [labels]="{ one: 'cours sélectionné', many: 'cours sélectionnés' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Liste des cours" storageKey="academic.courses" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="reload()" />
                 </div>
                 <!-- Recherche, puis les listes de l'API (faculté, programme, niveau), puis les filtres. -->
                 <app-data-filter [columns]="list.columns" [rows]="courses()" [(query)]="list.query" searchPlaceholder="Code ou nom du cours…">
@@ -21,17 +24,17 @@
                     <p-select [options]="facultyOptions()" optionLabel="label" optionValue="value"
                         [ngModel]="selectedFacultyId()" (ngModelChange)="onFacultyFilterChange($event)"
                         [showClear]="true" placeholder="Choisir une faculté" [filter]="true"
-                        appendTo="body" size="small" class="scope-select" />
+                        appendTo="body" size="small" class="scope-select" ariaLabel="Filtrer par faculté" />
                     } @else {
                     <span class="text-sm text-color-secondary whitespace-nowrap"><i class="pi pi-building-columns mr-1"></i>{{ facultyOptions()[0]?.label }}</span>
                     }
                     <p-select [options]="programOptions()" optionLabel="label" optionValue="value"
                         [ngModel]="selectedProgramId()" (ngModelChange)="onProgramFilterChange($event)"
-                        placeholder="Programme" appendTo="body" size="small" class="scope-select"
+                        placeholder="Programme" appendTo="body" size="small" class="scope-select" ariaLabel="Filtrer par programme"
                         [disabled]="!selectedFacultyId()" />
                     <p-select [options]="programLevelOptions()" optionLabel="label" optionValue="value"
                         [ngModel]="selectedProgramLevelId()" (ngModelChange)="onProgramLevelFilterChange($event)"
-                        placeholder="Niveau" appendTo="body" size="small" class="scope-select scope-select--short"
+                        placeholder="Niveau" appendTo="body" size="small" class="scope-select scope-select--short" ariaLabel="Filtrer par niveau"
                         [disabled]="!selectedProgramId()" />
                 </app-data-filter>
             </div>
@@ -39,6 +42,7 @@
 
         <ng-template pTemplate="header">
             <tr>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher tous les cours de la page" /></th>
                 @for (column of list.shownColumns(); track column.key) {
                 <th>{{ column.label }}</th>
                 }
@@ -48,11 +52,19 @@
 
         <ng-template pTemplate="body" let-course>
             <tr class="clickable-row" (click)="openDetail(course)">
+                <td (click)="$event.stopPropagation()">
+                    <p-tableCheckbox [value]="course" [ariaLabel]="'Cocher le cours ' + course.code" />
+                </td>
                 @for (column of list.shownColumns(); track column.key) {
                 <td [attr.data-label]="column.label">{{ list.cellText(column, course) || '—' }}</td>
                 }
                 <td class="row-actions-cell">
                     <div class="row-actions">
+                        @if (canCreate()) {
+                        <button pButton type="button" icon="pi pi-copy" [rounded]="true" [text]="true" size="small" severity="secondary"
+                            [attr.aria-label]="'Dupliquer le cours ' + course.code" [disabled]="duplicating() !== null"
+                            (click)="confirmDuplicate(course); $event.stopPropagation()"></button>
+                        }
                         <button pButton type="button" icon="pi pi-arrow-right" [rounded]="true" [text]="true" size="small"
                             [attr.aria-label]="'Ouvrir le cours ' + course.code" (click)="openDetail(course); $event.stopPropagation()"></button>
                     </div>
@@ -62,38 +74,53 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="list.shownColumns().length + 1">{{ selectedProgramLevelId() || selectedFacultyId() || canReadAll() ? 'Aucun cours.' :
+                <td [attr.colspan]="list.shownColumns().length + 2">{{ selectedProgramLevelId() || selectedFacultyId() || canReadAll() ? 'Aucun cours.' :
                     'Choisissez une faculté.' }}</td>
             </tr>
         </ng-template>
     </p-table>
 </div>
 
-<p-dialog header="Nouveau cours" [visible]="dialogVisible()" (visibleChange)="dialogVisible.set($event)" [modal]="true"
+<p-dialog [header]="dialogTitle()" [visible]="dialogVisible()" (visibleChange)="dialogVisible.set($event)" [modal]="true"
     [style]="{ width: '36rem' }" [breakpoints]="{ '640px': '95vw' }">
     <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="submit()">
         @if (!facultyLocked()) {
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Faculté</label>
-            <p-select formControlName="faculty_id" [options]="facultyOptions()" optionLabel="label" optionValue="value"
+            <label class="block text-sm text-color-secondary mb-1" for="course-faculty">Faculté *</label>
+            <p-select inputId="course-faculty" formControlName="faculty_id" [options]="facultyOptions()" optionLabel="label" optionValue="value"
                 appendTo="body" class="w-full" />
+            @if (isInvalid('faculty_id')) {
+            <small class="text-red-500 block mt-1">Choisissez la faculté.</small>
+            }
         </div>
         }
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Code</label>
-            <input pInputText formControlName="code" placeholder="INF-101" class="w-full" />
+            <label class="block text-sm text-color-secondary mb-1" for="course-code">Code *</label>
+            <input pInputText id="course-code" formControlName="code" placeholder="INF-101" maxlength="20" class="w-full" />
+            @if (isInvalid('code')) {
+            <small class="text-red-500 block mt-1">Le code est obligatoire (20 caractères au plus).</small>
+            }
         </div>
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Nom</label>
-            <input pInputText formControlName="name" placeholder="Algorithmique" class="w-full" />
+            <label class="block text-sm text-color-secondary mb-1" for="course-name">Nom *</label>
+            <input pInputText id="course-name" formControlName="name" placeholder="Algorithmique" class="w-full" />
+            @if (isInvalid('name')) {
+            <small class="text-red-500 block mt-1">Le nom est obligatoire.</small>
+            }
         </div>
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Description</label>
-            <textarea pTextarea formControlName="description" rows="3" class="w-full"></textarea>
+            <label class="block text-sm text-color-secondary mb-1" for="course-description">Description *</label>
+            <textarea pTextarea id="course-description" formControlName="description" rows="3" class="w-full"></textarea>
+            @if (isInvalid('description')) {
+            <small class="text-red-500 block mt-1">La description est obligatoire.</small>
+            }
         </div>
         <div>
-            <label class="block text-sm text-color-secondary mb-1">Crédits</label>
-            <p-inputnumber formControlName="credits" [min]="1" [showButtons]="true" class="w-full" />
+            <label class="block text-sm text-color-secondary mb-1" for="course-credits">Crédits *</label>
+            <p-inputnumber inputId="course-credits" formControlName="credits" [min]="1" [showButtons]="true" class="w-full" />
+            @if (isInvalid('credits')) {
+            <small class="text-red-500 block mt-1">Au moins 1 crédit.</small>
+            }
         </div>
         <div class="flex justify-end gap-2">
             <button pButton type="button" label="Annuler" severity="secondary" outlined

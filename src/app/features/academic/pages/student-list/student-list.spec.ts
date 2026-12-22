@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Table } from 'primeng/table';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '@/app/core/auth/services/auth.service';
@@ -8,7 +10,7 @@ import { AcademicCatalogService } from '../../services/academic-catalog.service'
 import { StudentService } from '../../services/student.service';
 import { EXPORT_SERVICE, ExportService } from '@/app/shared/export/export.service';
 import { TableExportDocument } from '@/app/shared/export/export-document.model';
-import { StudentListPage } from './student-list';
+import { StudentListPage, compareStudents } from './student-list';
 
 describe('StudentListPage', () => {
     let component: StudentListPage;
@@ -113,8 +115,8 @@ describe('StudentListPage', () => {
         await fixture.whenStable();
     });
 
-    it('should load the students of the scope at once', () => {
-        expect(component.students().map((student) => student.id)).toEqual(['st-1', 'st-2']);
+    it('should load the students of the scope at once, sorted by displayed name', () => {
+        expect(component.students().map((student) => student.id)).toEqual(['st-2', 'st-1']);
         expect(studentService.getAll).toHaveBeenCalledWith(jasmine.objectContaining({ page: 0, size: 1000, search: null }));
         expect(component.truncated()).toBeFalse();
     });
@@ -174,6 +176,75 @@ describe('StudentListPage', () => {
 
         expect(component.programLevelFilter()).toBeNull();
         expect(component.programLevels()).toEqual([]);
+    });
+
+    it('should show no title nor counter above the table', () => {
+        const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+        expect(text).not.toContain('Liste des étudiants');
+        expect(text).not.toContain('étudiant(s)');
+    });
+
+    it('should break name ties with the matricule', () => {
+        const twin = { ...students[0], id: 'st-3', matricule: 'FST-000' };
+        expect([students[0], twin].sort(compareStudents).map((student) => student.id)).toEqual(['st-3', 'st-1']);
+    });
+
+    it('should go back to the first page when the search changes', () => {
+        const table = fixture.debugElement.query(By.directive(Table)).componentInstance as Table;
+        table.first = 10;
+        component.query.set({ search: 'ada', filters: [], sort: null });
+        fixture.detectChanges();
+        expect(table.first).toBe(0);
+    });
+
+    it('should print only the shown columns', async () => {
+        exporter.print.and.resolveTo();
+        component.visibleKeys.set(['name', 'matricule']);
+        fixture.detectChanges();
+        (fixture.nativeElement.querySelector('[aria-label="Imprimer la liste"]') as HTMLElement).click();
+        const document = exporter.print.calls.mostRecent().args[0] as TableExportDocument;
+        expect(document.columns.map((column) => column.label)).toEqual(['N°', 'Étudiant', 'Matricule']);
+    });
+
+    describe('sélection', () => {
+        it('should offer checkboxes, and a selection bar without bulk action', () => {
+            expect((fixture.nativeElement as HTMLElement).querySelector('p-tableheadercheckbox')).not.toBeNull();
+            component.selected.set([students[0]]);
+            fixture.detectChanges();
+            const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+            expect(text).toContain('1 étudiant sélectionné');
+            expect(text).not.toContain('impression');
+            expect(text).not.toContain('Liste des étudiants');
+        });
+
+        it('should not open the detail when ticking a row', () => {
+            (fixture.nativeElement.querySelector('tbody tr.clickable-row td') as HTMLElement).click();
+            expect(router.navigate).not.toHaveBeenCalledWith(['/academic/students', jasmine.any(String)]);
+        });
+
+        it('should export only the ticked rows, in the displayed order', async () => {
+            exporter.downloadExcel.and.resolveTo();
+            component.selected.set([students[0], students[1]]); // Lovelace puis Banda
+            fixture.detectChanges();
+
+            (fixture.nativeElement.querySelector('[aria-label="Exporter la sélection en Excel (2)"]') as HTMLElement).click();
+
+            const document = exporter.downloadExcel.calls.mostRecent().args[0] as TableExportDocument;
+            expect(document.rows.map((row) => row[0])).toEqual(['1', '2']);
+            expect(document.rows[0]).toContain('FST-002');
+            expect(document.filters).toContain('Sélection : 2 éléments sur 2');
+        });
+
+        it('should clear the selection when the search or the scope changes', () => {
+            component.selected.set([students[0]]);
+            component.query.set({ search: 'ada', filters: [], sort: null });
+            fixture.detectChanges();
+            expect(component.selected()).toEqual([]);
+
+            component.selected.set([students[0]]);
+            component.onFacultyChange('fac-info');
+            expect(component.selected()).toEqual([]);
+        });
     });
 
     it('should show an empty list when the students endpoint fails', async () => {

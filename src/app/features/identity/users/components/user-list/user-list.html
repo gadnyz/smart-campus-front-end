@@ -23,9 +23,6 @@
                 <div class="flex items-center justify-between gap-3">
                     <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="deleting()"
                         [labels]="{ one: 'utilisateur sélectionné', many: 'utilisateurs sélectionnés' }" (clear)="selected.set([])" />
-                    @if (selected().length === 0) {
-                    <div class="font-semibold text-xl">Liste des utilisateurs</div>
-                    }
                     <app-table-toolbar title="Liste des utilisateurs" storageKey="identity.users" [columns]="list.columns" [rows]="printedRows()" [selection]="printSelection()"
                         [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()" [(visibleKeys)]="list.visibleKeys" (refresh)="load()" />
                 </div>

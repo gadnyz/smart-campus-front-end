@@ -123,7 +123,8 @@ describe('UserDetail', () => {
 
     describe('Précédent / Suivant', () => {
         it('should use the order given by the list', async () => {
-            navigation.setContext({ scope: 'identity.users', listRoute: ['/settings/identity/users'], page: 0, size: 2, totalElements: 2, totalPages: 1, items: [{ id: 'u-3' }, { id: 'u-1' }] });
+            // Avant setup() : la liste a déjà transmis son ordre (le service ne lit que sessionStorage).
+            new DetailNavigationService().setContext({ scope: 'identity.users', listRoute: ['/settings/identity/users'], page: 0, size: 2, totalElements: 2, totalPages: 1, items: [{ id: 'u-3' }, { id: 'u-1' }] });
             await setup();
             const nav = component.navigation()!;
             expect(nav.position).toBe('2/2');

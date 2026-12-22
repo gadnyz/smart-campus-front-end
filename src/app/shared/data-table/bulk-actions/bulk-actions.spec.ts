@@ -41,13 +41,14 @@ describe('BulkActions', () => {
         expect(text()).toContain('1 salle sélectionnée');
     });
 
-    it('should say that printing follows the selection when no action is allowed', () => {
+    it('should show only the count and « Désélectionner » when no action is allowed', () => {
         fixture.componentRef.setInput('actions', [actions[1]]);
         fixture.componentRef.setInput('count', 2);
         fixture.detectChanges();
         expect(text()).toContain('2 salles sélectionnées');
-        expect(text()).toContain("L'impression et l'export porteront sur la sélection");
         expect(text()).not.toContain('Archiver');
+        expect(text()).not.toContain('impression');
+        expect((fixture.nativeElement as HTMLElement).querySelectorAll('button').length).toBe(1);
     });
 
     it('should run the action and emit clear', () => {

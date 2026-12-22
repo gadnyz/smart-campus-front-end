@@ -147,7 +147,7 @@ Dans le menu du compte, cliquez sur **Se déconnecter**. Vous revenez à la page
 
 ## Travailler avec les listes
 
-Les listes **Candidatures**, **Étudiants**, **Professeurs**, **Cours** et **Salles** partagent les mêmes outils. Les autres listes proposent au moins un champ de recherche.
+Les listes **Candidatures**, **Étudiants**, **Professeurs**, **Cours**, **Salles** et **Utilisateurs** partagent les mêmes outils. Les autres listes proposent au moins un champ de recherche.
 
 ### Rechercher et filtrer
 
@@ -172,10 +172,18 @@ Ces boutons sont des icônes situées au-dessus du tableau. Leur nom s'affiche a
 | Bouton | Effet |
 |---|---|
 | **Colonnes** | Choisir les colonnes affichées. **Colonnes par défaut** rétablit le choix initial. |
-| **Imprimer** | Imprime la liste telle qu'elle est affichée : lignes filtrées et colonnes choisies. |
-| **Exporter en Excel** | Télécharge la liste affichée dans un fichier Excel. |
+| **Imprimer** | Imprime la liste telle qu'elle est affichée : lignes filtrées et colonnes choisies. Une première colonne **N°** numérote les lignes ; l'en-tête rappelle les filtres actifs. |
+| **Exporter en Excel** | Télécharge la liste affichée dans un fichier Excel brut, prêt à retravailler : la première ligne porte les noms des colonnes (**N°** en premier), sans titre ni mise en forme. |
 | **Actualiser** | Recharge la liste depuis le serveur. |
-| **Importer** | Crée des éléments à partir d'un fichier Excel. Présent seulement sur certaines listes, par exemple les **Salles**. |
+| **Importer** | Crée des éléments à partir d'un fichier Excel. Présent seulement sur certaines listes (**Salles**, **Utilisateurs**, **Professeurs**) et pour les personnes autorisées à créer. |
+
+### Cocher des lignes
+
+Sur les listes **Étudiants**, **Professeurs** et **Utilisateurs**, une case à cocher précède chaque ligne ; celle de l'en-tête coche toutes les lignes de la page affichée.
+
+- Avec des lignes cochées, **Imprimer** et **Exporter en Excel** ne reprennent qu'elles, dans l'ordre de la liste, numérotées de 1 à n. Le bouton devient par exemple « Imprimer la sélection (3) » et l'impression indique « Sélection : 3 éléments sur 42 ».
+- Une barre remplace le titre de la liste : le nombre de lignes cochées, les actions groupées permises (par exemple **Supprimer**) et **Désélectionner**.
+- Changer la recherche ou un filtre décoche tout.
 
 ### Importer depuis Excel
 
