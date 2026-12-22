@@ -61,6 +61,17 @@ export const academicFeature: AppFeature = {
                     order: 25
                 },
                 {
+                    // Étudiant : les cours de sa promotion, par UE.
+                    label: 'Mes cours',
+                    icon: 'pi pi-fw pi-book',
+                    routerLink: ['/academic/my-studies'],
+                    permissions: [AcademicPermission.StudentReadOwn, AcademicPermission.CourseReadPromotion],
+                    mode: 'all',
+                    hiddenWhenPermissions: [...AcademicManage.Course, AcademicPermission.CourseReadOwn, AcademicPermission.ProfessorReadOwn],
+                    hiddenWhenMode: 'any',
+                    order: 26
+                },
+                {
                     label: 'Professeurs',
                     icon: 'pi pi-fw pi-users',
                     routerLink: ['/academic/professors'],

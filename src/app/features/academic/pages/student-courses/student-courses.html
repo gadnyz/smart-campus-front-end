@@ -1,0 +1,24 @@
+<app-content-subtopbar kicker="Académique" title="Mes cours" />
+
+<div class="card student-courses">
+    @if (loading()) {
+        <p class="student-courses__state" role="status">Chargement de vos cours…</p>
+    } @else if (failed()) {
+        <p class="student-courses__state" role="alert">Impossible de charger vos cours. Réessayez plus tard.</p>
+    } @else if (!courses().length) {
+        <p class="student-courses__state">Aucun cours pour votre promotion pour le moment.</p>
+    } @else {
+        <p class="student-courses__count">{{ courses().length }} cours</p>
+        <ul class="student-courses__list">
+            @for (course of courses(); track course.id) {
+                <li>
+                    <a class="student-courses__item" [routerLink]="[course.id]">
+                        <span class="student-courses__name">{{ course.name }}</span>
+                        <span class="student-courses__code">{{ course.code }}</span>
+                        <i class="pi pi-chevron-right" aria-hidden="true"></i>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</div>

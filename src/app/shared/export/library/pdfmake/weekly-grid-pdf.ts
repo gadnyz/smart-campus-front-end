@@ -9,7 +9,18 @@ export interface PdfBranding {
     printedAt: Date;
 }
 
-const LOGO_WIDTH = 64;
+/** Tailles en points (1 px CSS = 0,75 pt). */
+const LOGO_WIDTH = 72; // ~96 px
+const SIZES = {
+    title: 18, // ~24 px (30 px − 20 %)
+    heading: 16.5, // ~22 px
+    period: 11.25, // ~15 px
+    course: 12, // ~16 px
+    professor: 11.25, // ~15 px
+    room: 11.25, // ~15 px
+    slot: 11,
+    columnHeader: 11
+} as const;
 
 function sessionCell(sessions: readonly PrintSession[]): TableCell {
     if (sessions.length === 0) {
@@ -18,14 +29,15 @@ function sessionCell(sessions: readonly PrintSession[]): TableCell {
     return {
         stack: sessions.map((session, index) => ({
             text: [
-                { text: session.course, bold: true, color: PRINT_COLORS.course },
+                { text: session.course, bold: true, color: PRINT_COLORS.course, fontSize: SIZES.course },
                 ...(session.promotion ? ['\n', { text: session.promotion, color: PRINT_COLORS.muted }] : []),
                 '\n',
-                { text: session.professor, italics: true, color: PRINT_COLORS.professor },
+                { text: session.professor, italics: true, color: PRINT_COLORS.professor, fontSize: SIZES.professor },
                 '\n',
-                { text: session.room ? `Salle ${session.room}` : '', color: PRINT_COLORS.room }
+                { text: session.room ? `Salle ${session.room}` : '', color: PRINT_COLORS.room, fontSize: SIZES.room }
             ],
             alignment: 'center',
+            lineHeight: 1.15,
             margin: [0, index === 0 ? 0 : 6, 0, 0]
         }))
     } as TableCell;
@@ -33,19 +45,27 @@ function sessionCell(sessions: readonly PrintSession[]): TableCell {
 
 function gridTable(grid: PrintGrid): Content {
     const columns = grid.days.length + 1;
-    const headerCell = (text: string): TableCell => ({ text, bold: true, color: PRINT_COLORS.headerText, fillColor: PRINT_COLORS.header, alignment: 'center' });
+    const headerCell = (text: string): TableCell => ({
+        text,
+        bold: true,
+        fontSize: SIZES.columnHeader,
+        color: PRINT_COLORS.headerText,
+        fillColor: PRINT_COLORS.header,
+        alignment: 'center'
+    } as TableCell);
 
-    const body: TableCell[][] = [
-        [headerCell(grid.weekLabel), ...grid.days.map((day) => headerCell(day.weekday))],
-        [{ text: '-', alignment: 'center', bold: true }, ...grid.days.map((day): TableCell => ({ text: day.label, alignment: 'center', bold: true }))]
-    ];
+    // Une seule ligne d'en-tête : « Créneau », puis « Lun 14 », « Mar 15 »…
+    const body: TableCell[][] = [[headerCell('Créneau'), ...grid.days.map((day) => headerCell(day.columnLabel))]];
 
     for (const row of grid.rows) {
         if (row.kind === 'break') {
             body.push([{ text: ' ', colSpan: columns, fillColor: PRINT_COLORS.pause, fontSize: 4 }, ...Array.from({ length: columns - 1 }, (): TableCell => ({ text: '' }))]);
             continue;
         }
-        body.push([{ text: row.label, bold: true, color: PRINT_COLORS.slot, alignment: 'center', margin: [0, 8, 0, 8] }, ...row.cells.map(sessionCell)]);
+        body.push([
+            { text: row.label, bold: true, fontSize: SIZES.slot, color: PRINT_COLORS.slot, alignment: 'center', margin: [0, 8, 0, 8] } as TableCell,
+            ...row.cells.map(sessionCell)
+        ]);
     }
 
     if (grid.rows.length === 0) {
@@ -53,40 +73,41 @@ function gridTable(grid: PrintGrid): Content {
     }
 
     return {
-        table: { headerRows: 2, dontBreakRows: true, widths: [64, ...grid.days.map(() => '*')], body },
+        table: { headerRows: 1, dontBreakRows: true, widths: [88, ...grid.days.map(() => '*')], body },
         layout: {
             hLineColor: () => PRINT_COLORS.border,
             vLineColor: () => PRINT_COLORS.border,
             hLineWidth: () => 0.5,
             vLineWidth: () => 0.5,
             paddingTop: () => 4,
-            paddingBottom: () => 4
+            paddingBottom: () => 4,
+            paddingLeft: () => 6,
+            paddingRight: () => 6
         }
-    };
+    } as Content;
 }
 
 function weekPage(page: WeeklyGridPage, branding: PdfBranding, first: boolean): Content[] {
     const { grid } = page;
     return [
         {
-            // En-tête « Horaire Faculté » : logo, puis titre, faculté et période alignés à gauche.
+            // En-tête : logo, puis la faculté, la promotion et la semaine.
             columns: [
                 branding.logo ? { image: branding.logo, width: LOGO_WIDTH } : { text: '', width: LOGO_WIDTH },
                 {
                     width: '*',
                     alignment: 'left',
                     stack: [
-                        { text: 'Horaire', fontSize: 22, bold: true, color: PRINT_COLORS.header },
-                        { text: page.title.toLocaleUpperCase('fr-FR'), fontSize: 13, bold: true, margin: [0, 2, 0, 0] },
-                        { text: grid.period, fontSize: 11, color: PRINT_COLORS.muted, margin: [0, 2, 0, 0] }
+                        { text: page.title.toLocaleUpperCase('fr-FR'), fontSize: SIZES.title, bold: true, color: PRINT_COLORS.header },
+                        { text: page.heading, fontSize: SIZES.heading, margin: [0, 2, 0, 0] },
+                        { text: `${grid.weekLabel} · ${grid.period}`, fontSize: SIZES.period, color: PRINT_COLORS.muted, margin: [0, 3, 0, 0] }
                     ]
                 }
             ],
-            columnGap: 12,
+            columnGap: 18,
+            margin: [0, 0, 0, 18],
             pageBreak: first ? undefined : 'before'
         },
-        // Promotion et programme : sous la faculté, donc plus petits qu'elle.
-        { text: page.heading, fontSize: 11, bold: true, margin: [0, 12, 0, 8] },
         gridTable(grid)
     ];
 }

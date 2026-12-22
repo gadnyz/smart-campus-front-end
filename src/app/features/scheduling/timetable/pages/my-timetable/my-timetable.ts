@@ -86,9 +86,9 @@ export class MyTimetablePage {
                     if (!range) {
                         return of(EMPTY);
                     }
-                    // Le grade des enseignants vient de la liste des professeurs, refusée aux étudiants :
-                    // leur semaine donne déjà le nom de l'enseignant.
-                    const labels = this.kind === 'student' ? of(new Map<string, string>()) : this.professorLabels.labels();
+                    // Le grade des enseignants vient de la liste des professeurs : l'étudiant la lit
+                    // aussi (`professor:read:faculty`, sur la faculté de sa promotion).
+                    const labels = this.professorLabels.labels();
                     return labels
                         .pipe(switchMap((labels) => (this.kind === 'student' ? this.loadStudentWeeks(range, labels) : this.professorWeek(range, entries, labels))));
                 }),

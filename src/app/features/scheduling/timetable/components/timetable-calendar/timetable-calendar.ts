@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, output, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { FullCalendarModule, FullCalendarComponent } from '@fullcalendar/angular';
 import { CalendarOptions, EventClickArg, EventInput } from '@fullcalendar/core';
 import frLocale from '@fullcalendar/core/locales/fr';
@@ -105,7 +105,6 @@ export class TimetableCalendar {
     readonly eventSelected = output<EventClickArg>();
 
     private readonly calendar = viewChild(FullCalendarComponent);
-    private readonly host = inject(ElementRef<HTMLElement>);
     private readonly compactMedia = window.matchMedia(COMPACT_QUERY);
     private compact = this.compactMedia.matches;
 
@@ -152,7 +151,6 @@ export class TimetableCalendar {
         datesSet: (arg) => {
             const now = Date.now();
             const current = now >= arg.start.getTime() && now < arg.end.getTime();
-            this.host.nativeElement.classList.toggle('timetable-current-range', current);
             this.title.set(arg.view.title);
             this.showsToday.set(current);
             if (isTimetableView(arg.view.type)) {

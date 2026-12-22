@@ -161,24 +161,15 @@
             <div class="detail-grid">
                 <div class="detail-item">
                     <span>Faculté</span>
-                    @if (editing()) {
-                    <p-select formControlName="faculty_id" [options]="faculties()" optionLabel="label"
-                        optionValue="value" [filter]="!facultyLocked()" appendTo="body" class="w-full" />
-                    } @else { <strong>{{ facultyLabel() }}</strong> }
+                    <strong>{{ facultyLabel() }}</strong>
                 </div>
                 <div class="detail-item">
                     <span>Programme</span>
-                    @if (editing()) {
-                    <p-select formControlName="program_id" [options]="programs()" optionLabel="label"
-                        optionValue="value" [filter]="true" [showClear]="true" appendTo="body" class="w-full" />
-                    } @else { <strong>{{ programLabel() }}</strong> }
+                    <strong>{{ programLabel() }}</strong>
                 </div>
                 <div class="detail-item">
                     <span>Niveau</span>
-                    @if (editing()) {
-                    <p-select formControlName="level_id" [options]="levels()" optionLabel="label" optionValue="value"
-                        [filter]="true" [showClear]="true" appendTo="body" class="w-full" />
-                    } @else { <strong>{{ levelLabel() }}</strong> }
+                    <strong>{{ levelLabel() }}</strong>
                 </div>
                 <div class="detail-item">
                     <span>Année académique</span>

@@ -9,6 +9,15 @@ export interface TableExportColumn {
     label: string;
     /** Largeur relative (1 par défaut). */
     width?: number;
+    /** `number` : la colonne « N° » qui numérote les lignes, étroite et hors du choix portrait/paysage. */
+    role?: 'number';
+    /** Valeurs numériques : écrites en nombres dans Excel (« N° » et colonnes de type `number`). */
+    numeric?: boolean;
+}
+
+/** Les colonnes de données, sans la colonne « N° ». */
+export function dataColumnCount(document: { columns: readonly TableExportColumn[] }): number {
+    return document.columns.filter((column) => column.role !== 'number').length;
 }
 
 /** Ce qu'on voit à l'écran : lignes déjà filtrées et triées, valeurs déjà mises en texte. */
@@ -48,6 +57,8 @@ export interface PrintDay {
     weekday: string;
     /** « 19 octobre ». */
     label: string;
+    /** « Lundi 19 », en-tête de colonne du PDF. */
+    columnLabel: string;
 }
 
 export type PrintCell = PrintSession[];

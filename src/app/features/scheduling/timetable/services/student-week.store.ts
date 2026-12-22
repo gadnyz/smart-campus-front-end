@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of, shareReplay, switchMap } from 'rxjs';
+import { Observable, catchError, combineLatest, map, of, shareReplay, switchMap } from 'rxjs';
 
 import { StudentTimetableEntry } from '../models/timetable-view.model';
 import { Timetable } from '../models/timetable.model';
 import { formatEntryTime, toApiDate, weekBounds } from '../utils/timetable-time';
+import { ProfessorLabelService } from './professor-label.service';
 import { TimetableService } from './timetable.service';
 
 /** La semaine de l'étudiant connecté : séances triées et horaire de sa promotion. */
@@ -35,6 +36,7 @@ export function nowKey(now: Date): string {
 @Injectable({ providedIn: 'root' })
 export class StudentWeekStore {
     private readonly timetableService = inject(TimetableService);
+    private readonly professorLabels = inject(ProfessorLabelService);
     private readonly weeks = new Map<string, Observable<StudentWeek>>();
 
     /** La semaine (du lundi au dimanche) qui contient `day`. */
@@ -49,8 +51,13 @@ export class StudentWeekStore {
     }
 
     private load(weekStart: string): Observable<StudentWeek> {
-        return this.timetableService.getOwnWeek(weekStart).pipe(
-            map((entries) => [...entries].sort((a, b) => sessionKey(a).localeCompare(sessionKey(b)))),
+        // Le nom de l'enseignant prend son grade (« PO Antoine Bagula ») quand l'annuaire le donne.
+        return combineLatest([this.timetableService.getOwnWeek(weekStart), this.professorLabels.labels()]).pipe(
+            map(([entries, labels]) =>
+                entries
+                    .map((entry) => ({ ...entry, professor_name: labels.get(entry.professor_id) ?? entry.professor_name }))
+                    .sort((a, b) => sessionKey(a).localeCompare(sessionKey(b)))
+            ),
             switchMap((sessions) =>
                 sessions.length
                     ? this.timetableService.getById(sessions[0].timetable_id).pipe(

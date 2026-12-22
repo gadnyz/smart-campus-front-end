@@ -26,6 +26,23 @@ export function profileLabel(code: string | null | undefined): string {
     return words.charAt(0).toLocaleUpperCase('fr-FR') + words.slice(1);
 }
 
+const fold = (text: string) =>
+    text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+
+/**
+ * Code d'un profil écrit dans un fichier (import Excel) : le code (`PROFESSOR`) ou le libellé
+ * français (« Professeur », « professeur », « Secrétaire académique »). `null` s'il est inconnu.
+ */
+export function profileCode(text: string): string | null {
+    const wanted = fold(text);
+    const entry = Object.entries(PROFILE_LABELS).find(([code, label]) => fold(code) === wanted || fold(label) === wanted);
+    return entry?.[0] ?? null;
+}
+
 @Pipe({ name: 'profileLabel' })
 export class ProfileLabelPipe implements PipeTransform {
     transform(code: string | null | undefined): string {

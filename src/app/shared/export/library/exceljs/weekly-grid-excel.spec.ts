@@ -43,7 +43,7 @@ describe('fillWorkbook', () => {
         expect([sheet.getCell('B1').value, sheet.getCell('B2').value, sheet.getCell('B3').value]).toEqual([
             'Horaire',
             'Faculté des Sciences Informatiques',
-            'Du 19 au 25 octobre 2026'
+            'Du 19 au 24 octobre 2026'
         ]);
         expect(sheet.getCell('A4').value).toBe('L1 — Science Informatique');
     });

@@ -39,11 +39,6 @@
         --fc-event-bg-color: var(--p-amber-500);
         --fc-event-border-color: var(--p-amber-500);
     }
-
-    &.timetable-current-range {
-        outline: 1px solid var(--p-primary-200);
-        outline-offset: 2px;
-    }
 }
 
 @media print {

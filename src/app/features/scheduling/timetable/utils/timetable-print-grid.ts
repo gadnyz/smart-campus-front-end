@@ -35,16 +35,19 @@ function dayLabel(date: string): string {
     return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(parseApiDate(date));
 }
 
-/** « Du 12 au 18 octobre 2026 », « Du 28 septembre au 4 octobre 2026 ». */
-export function weekPeriod(weekStart: string): string {
+/**
+ * « Du 12 au 17 octobre 2026 », « Du 28 septembre au 3 octobre 2026 » : du premier au dernier
+ * jour affiché (le dimanche par défaut).
+ */
+export function weekPeriod(weekStart: string, lastDay: string = addDays(weekStart, 6)): string {
     const start = parseApiDate(weekStart);
-    const end = parseApiDate(addDays(weekStart, 6));
+    const end = parseApiDate(lastDay);
     const year = new Intl.DateTimeFormat('fr-FR', { year: 'numeric' });
     const startLabel =
         start.getMonth() === end.getMonth()
             ? String(start.getDate())
             : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', ...(start.getFullYear() !== end.getFullYear() ? { year: 'numeric' } : {}) }).format(start);
-    return `Du ${startLabel} au ${dayLabel(addDays(weekStart, 6))} ${year.format(end)}`;
+    return `Du ${startLabel} au ${dayLabel(lastDay)} ${year.format(end)}`;
 }
 
 /**
@@ -59,7 +62,7 @@ export function buildPrintGrid(timetable: PrintableTimetable): PrintGrid {
 
     const days: PrintDay[] = WEEKDAYS.slice(0, withSunday ? 7 : 6).map((weekday, index) => {
         const date = addDays(weekStart, index);
-        return { date, weekday, label: dayLabel(date) };
+        return { date, weekday, label: dayLabel(date), columnLabel: `${weekday} ${parseApiDate(date).getDate()}` };
     });
 
     const slots = new Map<string, { start: string; end: string }>();
@@ -89,7 +92,8 @@ export function buildPrintGrid(timetable: PrintableTimetable): PrintGrid {
         });
     });
 
-    return { weekLabel: `Semaine ${isoWeek(weekStart)}`, period: weekPeriod(weekStart), days, rows };
+    // La période suit les jours affichés : sans dimanche, elle s'arrête au samedi.
+    return { weekLabel: `Semaine ${isoWeek(weekStart)}`, period: weekPeriod(weekStart, days[days.length - 1].date), days, rows };
 }
 
 /** Séance du calendrier → séance imprimée (le nom d'enseignant y est déjà gradé). */

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { StudentPromotion, StudentPromotionService } from '../../services/student-promotion.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 
 import { AuthService } from '@/app/core/auth/services/auth.service';
-import { StudentWeek, StudentWeekStore } from '@/app/features/scheduling/timetable/services/student-week.store';
 import { DashboardCard } from '@/app/shared/ui/dashboard/dashboard-card/dashboard-card';
 import { Faculty } from '../../models/faculty.model';
 import { Student } from '../../models/student.model';
@@ -115,7 +115,7 @@ const EMPTY_VALUE = '—';
 export class StudentEnrollmentWidget implements OnInit {
     private readonly studentService = inject(StudentService);
     private readonly facultyService = inject(FacultyService);
-    private readonly weekStore = inject(StudentWeekStore);
+    private readonly promotionService = inject(StudentPromotionService);
     private readonly auth = inject(AuthService);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -123,15 +123,15 @@ export class StudentEnrollmentWidget implements OnInit {
     readonly failed = signal(false);
     readonly student = signal<Student | null>(null);
     private readonly faculty = signal<Faculty | null>(null);
-    private readonly week = signal<StudentWeek | null>(null);
+    private readonly promotion = signal<StudentPromotion | null>(null);
 
     readonly rows = computed(() => {
-        const timetable = this.week()?.timetable;
+        const promotion = this.promotion();
         return [
             { label: 'Matricule', value: this.student()?.matricule || EMPTY_VALUE },
-            { label: 'Faculté', value: this.faculty()?.name || timetable?.faculty_name || EMPTY_VALUE },
-            { label: 'Filière', value: timetable?.program_name || EMPTY_VALUE },
-            { label: 'Promotion', value: timetable?.program_level_name || EMPTY_VALUE }
+            { label: 'Faculté', value: this.faculty()?.name || promotion?.facultyName || EMPTY_VALUE },
+            { label: 'Filière', value: promotion?.programName || EMPTY_VALUE },
+            { label: 'Promotion', value: promotion?.levelName || EMPTY_VALUE }
         ];
     });
 
@@ -161,10 +161,10 @@ export class StudentEnrollmentWidget implements OnInit {
                 .subscribe((faculty) => this.faculty.set(faculty));
         }
 
-        this.weekStore
-            .week(new Date())
+        this.promotionService
+            .mine()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((week) => this.week.set(week));
+            .subscribe((promotion) => this.promotion.set(promotion));
     }
 
     fullName(student: Student): string {

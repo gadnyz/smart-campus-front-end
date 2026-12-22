@@ -69,7 +69,7 @@ Pour choisir un nouveau mot de passe :
 L'écran se compose de trois zones :
 
 - **la barre supérieure**, avec le nom de l'application, la cloche des **Notifications** et le bouton **Profil utilisateur** (en haut à droite) ;
-- **le menu latéral**, organisé en sections : **Tableau de bord**, **Académique**, **Planification**, **Admission** et **Configuration** ;
+- **le menu latéral** : **Tableau de bord** en haut, puis un bloc par module (**Académique**, **Planification**, **Admission**) qui s'ouvre ou se ferme d'un clic sur son nom, et **Paramètres** en bas. Le module de la page affichée s'ouvre de lui-même, et les modules ouverts le restent d'une visite à l'autre ;
 - **la zone de travail**. En haut, une barre rappelle où vous êtes (par exemple « Académique » puis « Facultés ») et regroupe les boutons de l'écran, comme **Nouvelle faculté** ou **Modifier**. Quand les boutons sont nombreux, les moins utilisés sont rangés dans le menu **Autres actions** (⋮).
 
 Une section du menu n'apparaît que si votre profil donne accès à au moins un de ses écrans.

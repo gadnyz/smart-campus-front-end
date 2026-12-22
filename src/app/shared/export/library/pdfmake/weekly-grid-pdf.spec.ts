@@ -30,29 +30,37 @@ describe('buildPdfDefinition', () => {
     it('should print one A4 landscape page per week', () => {
         expect(definition.pageSize).toBe('A4');
         expect(definition.pageOrientation).toBe('landscape');
-        expect(content.length).toBe(6);
+        expect(content.length).toBe(4);
         expect((content[0] as ContentColumns).pageBreak).toBeUndefined();
-        expect((content[3] as ContentColumns).pageBreak).toBe('before');
+        expect((content[2] as ContentColumns).pageBreak).toBe('before');
     });
 
-    it('should head each page with the logo, « Horaire », the title and the period, then the level and program', () => {
+    it('should head each page with the logo, the faculty, the promotion and the week', () => {
         const header = content[0] as ContentColumns;
-        expect((header.columns[0] as unknown as { image?: string }).image).toBe(branding.logo);
-        const titles = header.columns[1] as unknown as { alignment: string; stack: { fontSize: number }[] };
+        expect((header.columns[0] as unknown as { image?: string; width: number }).image).toBe(branding.logo);
+        expect((header.columns[0] as unknown as { width: number }).width).toBe(72);
+        const titles = header.columns[1] as unknown as { alignment: string; stack: { fontSize: number; bold?: boolean; color?: string }[] };
         expect(titles.alignment).toBe('left');
-        expect(titles.stack.map(textOf)).toEqual(['Horaire', 'FACULTÉ DES SCIENCES INFORMATIQUES', 'Du 19 au 25 octobre 2026']);
-        expect(textOf(content[1])).toBe('L1 — Science Informatique');
-        // La promotion n'est pas plus grande que la faculté.
-        expect((content[1] as { fontSize: number }).fontSize).toBeLessThan(titles.stack[1].fontSize);
+        expect(titles.stack.map(textOf)).toEqual([
+            'FACULTÉ DES SCIENCES INFORMATIQUES',
+            'L1 — Science Informatique',
+            'Semaine 43 · Du 19 au 24 octobre 2026'
+        ]);
+        const [faculty, promotion, period] = titles.stack;
+        expect(faculty.bold).toBeTrue();
+        expect(faculty.color).toBe(PRINT_COLORS.header);
+        expect(faculty.fontSize).toBe(18);
+        expect(period.fontSize).toBeLessThan(promotion.fontSize);
+        expect(promotion.fontSize).toBeLessThan(faculty.fontSize);
     });
 
     it('should draw the grid of the « Horaire Faculté » model', () => {
-        const body = table(2).table.body as TableCell[][];
-        const [header, dates, morning, pause, afternoon] = body;
+        const body = table(1).table.body as TableCell[][];
+        const [header, morning, pause, afternoon] = body;
 
-        expect(textOf(header[0])).toBe('Semaine 43');
+        expect(header.map(textOf)).toEqual(['Créneau', 'Lundi 19', 'Mardi 20', 'Mercredi 21', 'Jeudi 22', 'Vendredi 23', 'Samedi 24']);
         expect(header.map((cell) => (cell as { fillColor?: string }).fillColor)).toEqual(Array(7).fill(PRINT_COLORS.header));
-        expect(textOf(dates[1])).toBe('19 octobre');
+        expect(table(1).table.headerRows).toBe(1);
         expect(textOf(morning[0])).toBe('8h00 - 12h00');
         const pauseCell = pause[0] as unknown as { colSpan: number; fillColor: string };
         expect(pauseCell.colSpan).toBe(7);
@@ -61,15 +69,15 @@ describe('buildPdfDefinition', () => {
     });
 
     it('should colour course, professor and room within a cell', () => {
-        const body = table(2).table.body as TableCell[][];
-        const cell = body[2][1] as unknown as { stack: { text: (string | { text: string; color: string })[] }[] };
+        const body = table(1).table.body as TableCell[][];
+        const cell = body[1][1] as unknown as { stack: { text: (string | { text: string; color: string })[] }[] };
         const parts = cell.stack[0].text.filter((part): part is { text: string; color: string } => typeof part === 'object');
         expect(parts.map((part) => [part.text, part.color])).toEqual([
             ['Réseaux Informatiques 1', PRINT_COLORS.course],
             ['Prof. Ebedon Mufind', PRINT_COLORS.professor],
             ['Salle 412', PRINT_COLORS.room]
         ]);
-        expect(textOf(body[2][2])).toBe('');
+        expect(textOf(body[1][2])).toBe('');
     });
 
     it('should leave the logo space empty without a logo, and number pages in the footer', () => {
@@ -82,7 +90,16 @@ describe('buildPdfDefinition', () => {
 
     it('should say when a week has no session', () => {
         const empty = buildPdfDefinition([{ ...week, sessions: [] }], branding);
-        const body = ((empty.content as Content[])[2] as ContentTable).table.body as TableCell[][];
-        expect(textOf(body[2][0])).toBe('Aucune séance cette semaine.');
+        const body = ((empty.content as Content[])[1] as ContentTable).table.body as TableCell[][];
+        expect(textOf(body[1][0])).toBe('Aucune séance cette semaine.');
+    });
+
+    it('should size the texts of a cell, and let the rows fit their content', () => {
+        const body = table(1).table.body as TableCell[][];
+        const cell = body[1][1] as unknown as { stack: { text: (string | { text: string; fontSize: number; italics?: boolean })[] }[] };
+        const parts = cell.stack[0].text.filter((part): part is { text: string; fontSize: number; italics?: boolean } => typeof part === 'object');
+        expect(parts.map((part) => part.fontSize)).toEqual([12, 11.25, 11.25]);
+        expect(parts[1].italics).toBeTrue();
+        expect(table(1).table.heights).toBeUndefined();
     });
 });

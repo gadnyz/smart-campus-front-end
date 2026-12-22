@@ -13,7 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { ToastModule } from 'primeng/toast';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { AcademicCatalogService } from '@/app/features/academic/academic.public-api';
-import { RegisterRequest } from '../../models/user.model';
+import { RegisterRequest, toRegisterRequest } from '../../models/user.model';
 import { UsersService } from '../../services/user.service';
 import { profileLabel } from '../../../models/profile-label';
 import { readableApiText } from '@/app/shared/http/readable-api-text';
@@ -137,12 +137,7 @@ export class UserCreate implements OnInit {
 
         const raw = this.form.getRawValue();
 
-        const payload: RegisterRequest = {
-            username: raw.username,
-            email: raw.email,
-            profiles: raw.profiles,
-            faculty_id: raw.faculty_id ?? null
-        };
+        const payload: RegisterRequest = toRegisterRequest(raw);
 
         this.submitting.set(true);
 

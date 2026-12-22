@@ -1,7 +1,7 @@
-import { CommonModule, Location } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -9,7 +9,9 @@ import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import {
@@ -17,6 +19,7 @@ import {
     DetailNavigationState
 } from '@/app/shared/navigation/detail-navigation.service';
 import { ContentSubtopbar, SubtopbarAction, SubtopbarNavigation } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { AuthService } from '@/app/core/auth/services/auth.service';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { AcademicCatalogService } from '@/app/features/academic/academic.public-api';
 import { IdentityPermission } from '../../../permissions/permission.model';
@@ -45,16 +48,18 @@ type ProfileOption = {
         InputTextModule,
         SelectModule,
         MultiSelectModule,
+        ProgressBarModule,
+        SkeletonModule,
         TagModule,
         ContentSubtopbar
     ],
     templateUrl: './user-detail.html',
-    providers: [ConfirmationService, MessageService]
+    providers: [ConfirmationService, MessageService],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class UserDetail implements OnInit {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly location = inject(Location);
     private readonly usersService = inject(UsersService);
     private readonly identityService = inject(IdentityManagementService);
     private readonly detailNavigation = inject(DetailNavigationService);
@@ -63,6 +68,7 @@ export class UserDetail implements OnInit {
     private readonly permissionService = inject(PermissionService);
     private readonly fb = inject(FormBuilder);
     private readonly catalog = inject(AcademicCatalogService);
+    private readonly auth = inject(AuthService);
 
     private readonly navigationScope = 'identity.users';
 
@@ -91,6 +97,16 @@ export class UserDetail implements OnInit {
     readonly canDelete = computed(() =>
         this.permissionService.hasAnyPermission([IdentityPermission.UserDeleteAll])
     );
+
+    /** Sa propre fiche : ni Supprimer ni Désactiver, pour ne pas se couper l'accès par erreur. */
+    readonly isSelf = computed(() => !!this.user() && this.user()!.id === this.auth.currentUser()?.id);
+
+    /** Un enregistrement est en cours (fiche, statut, profils, privilèges) : barre de progression. */
+    readonly busy = computed(
+        () => this.saving() || this.togglingStatus() || this.assigningProfile() || !!this.removingProfileName() || this.grantingPrivilege() || !!this.revokingPrivilegeName()
+    );
+
+    readonly title = computed(() => this.user()?.username ?? 'Utilisateur');
 
     /** Accorder un privilège exige aussi d'en lire la liste. */
     readonly canManagePrivileges = computed(() =>
@@ -172,26 +188,39 @@ export class UserDetail implements OnInit {
         };
     });
 
-    readonly actions = computed<SubtopbarAction[]>(() => [
-        {
-            label: 'Liste',
-            icon: 'pi pi-list',
-            severity: 'secondary',
-            outlined: false,
-            command: () => this.goToList()
-        },
-        ...(this.canUpdate()
-            ? [
-                  {
-                      label: this.editing() ? 'Annuler' : 'Modifier',
-                      icon: this.editing() ? 'pi pi-times' : 'pi pi-pencil',
-                      severity: (this.editing() ? 'secondary' : 'info') as 'secondary' | 'info',
-                      outlined: this.editing(),
-                      command: () => this.toggleEdit()
-                  }
-              ]
-            : [])
-    ]);
+    /** Liste, Modifier (principale), Activer/Désactiver, Supprimer : chacune selon ses droits. */
+    readonly actions = computed<SubtopbarAction[]>(() => {
+        const user = this.user();
+        const actions: SubtopbarAction[] = [
+            {
+                label: 'Liste',
+                icon: 'pi pi-list',
+                severity: 'secondary',
+                permissions: [IdentityPermission.UserReadAll, IdentityPermission.UserUpdateAll],
+                mode: 'any',
+                command: () => this.goToList()
+            }
+        ];
+        if (!user) {
+            return actions;
+        }
+        if (this.canUpdate()) {
+            actions.push(
+                this.editing()
+                    ? { label: 'Annuler', icon: 'pi pi-times', severity: 'secondary', outlined: true, primary: true, command: () => this.toggleEdit() }
+                    : { label: 'Modifier', icon: 'pi pi-pencil', severity: 'info', primary: true, command: () => this.toggleEdit() }
+            );
+            if (!user.enabled) {
+                actions.push({ label: 'Activer', icon: 'pi pi-check', severity: 'success', outlined: true, disabled: this.togglingStatus(), command: () => this.enableUser() });
+            } else if (!this.isSelf()) {
+                actions.push({ label: 'Désactiver', icon: 'pi pi-ban', severity: 'warn', outlined: true, disabled: this.togglingStatus(), command: () => this.disableUser() });
+            }
+        }
+        if (this.canDelete() && !this.isSelf()) {
+            actions.push({ label: 'Supprimer', icon: 'pi pi-trash', severity: 'danger', outlined: true, command: () => this.confirmDelete() });
+        }
+        return actions;
+    });
 
     ngOnInit(): void {
         this.form.disable();
@@ -204,10 +233,12 @@ export class UserDetail implements OnInit {
         this.route.paramMap.subscribe((params) => {
             const userId = params.get('id');
 
-            if (userId) {
-                this.navigationState.set(this.detailNavigation.getState(this.navigationScope, userId));
-                this.loadUser(userId);
+            if (!userId) {
+                void this.router.navigate(['/notfound']);
+                return;
             }
+            this.syncNavigation(userId);
+            this.loadUser(userId);
         });
     }
 
@@ -264,6 +295,10 @@ export class UserDetail implements OnInit {
             error: (error: HttpErrorResponse) => {
                 this.user.set(null);
                 this.loading.set(false);
+                if (error.status === 404) {
+                    void this.router.navigate(['/notfound']);
+                    return;
+                }
                 this.showError(apiErrorMessage(error, 'Impossible de charger l\'utilisateur.'));
             }
         });
@@ -312,6 +347,7 @@ export class UserDetail implements OnInit {
                 this.editing.set(false);
                 this.form.disable();
                 this.saving.set(false);
+                this.refreshNavigationLabel(updatedUser);
                 this.showSuccess('Utilisateur mis à jour avec succès.');
             },
             error: (error: HttpErrorResponse) => {
@@ -337,7 +373,7 @@ export class UserDetail implements OnInit {
     private toggleUserStatus(enable: boolean): void {
         const currentUser = this.user();
 
-        if (!currentUser || this.togglingStatus()) {
+        if (!currentUser || this.togglingStatus() || (!enable && this.isSelf())) {
             return;
         }
 
@@ -472,7 +508,7 @@ export class UserDetail implements OnInit {
     confirmDelete(): void {
         const currentUser = this.user();
 
-        if (!currentUser) {
+        if (!currentUser || this.isSelf()) {
             return;
         }
 
@@ -575,13 +611,46 @@ export class UserDetail implements OnInit {
         }
     }
 
-    goBack(): void {
-        if (window.history.length > 1) {
-            this.location.back();
+    /**
+     * Précédent/Suivant : l'ordre transmis par la liste ; sans lui (lien direct, nouvel onglet), la
+     * liste est rechargée et triée comme la page liste (nom d'utilisateur).
+     */
+    private syncNavigation(id: string): void {
+        const state = this.detailNavigation.getState(this.navigationScope, id);
+        this.navigationState.set(state);
+        if (state) {
             return;
         }
+        this.usersService.getAllUsers().subscribe({
+            next: (users) => {
+                const sorted = [...users].sort((a, b) => a.username.localeCompare(b.username, 'fr'));
+                this.detailNavigation.setContext({
+                    scope: this.navigationScope,
+                    listRoute: ['/settings/identity/users'],
+                    page: 0,
+                    size: sorted.length,
+                    totalElements: sorted.length,
+                    totalPages: 1,
+                    items: sorted.map((user) => ({ id: user.id, label: user.username }))
+                });
+                this.navigationState.set(this.detailNavigation.getState(this.navigationScope, id));
+            },
+            error: () => this.navigationState.set(null)
+        });
+    }
 
-        void this.router.navigate(['/settings/identity/users']);
+    /** Après un renommage, la position affichée (et la liste mémorisée) reprend le nouveau nom. */
+    private refreshNavigationLabel(user: User): void {
+        const context = this.detailNavigation.getContext(this.navigationScope);
+        if (!context) {
+            this.syncNavigation(user.id);
+            return;
+        }
+        this.detailNavigation.setContext({
+            ...context,
+            items: context.items.map((item) => (item.id === user.id ? { id: user.id, label: user.username } : item))
+        });
+        this.navigationState.set(this.detailNavigation.getState(this.navigationScope, user.id));
     }
 
     private setUser(user: User): void {

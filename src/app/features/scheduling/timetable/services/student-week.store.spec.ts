@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { StudentTimetableEntry } from '../models/timetable-view.model';
 import { Timetable } from '../models/timetable.model';
 import { StudentWeek, StudentWeekStore, nowKey, sessionKey } from './student-week.store';
+import { ProfessorLabelService } from './professor-label.service';
 import { TimetableService } from './timetable.service';
 
 const session = (id: string, date: string, start: string) =>
@@ -16,7 +17,12 @@ describe('StudentWeekStore', () => {
 
     beforeEach(() => {
         timetableService = jasmine.createSpyObj<TimetableService>('TimetableService', ['getOwnWeek', 'getById']);
-        TestBed.configureTestingModule({ providers: [{ provide: TimetableService, useValue: timetableService }] });
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TimetableService, useValue: timetableService },
+                { provide: ProfessorLabelService, useValue: { labels: () => of(new Map([['prof-1', 'PO Ada Lovelace']])) } }
+            ]
+        });
         store = TestBed.inject(StudentWeekStore);
     });
 
@@ -51,5 +57,13 @@ describe('StudentWeekStore', () => {
     it('compare les séances à l’instant présent', () => {
         expect(nowKey(new Date(2026, 11, 16, 9, 5))).toBe('2026-12-16 09:05');
         expect(sessionKey(session('a', '2026-12-16', '10:00:00')) > nowKey(new Date(2026, 11, 16, 9, 5))).toBeTrue();
+    });
+
+    it('should give the professor of a session their grade', () => {
+        timetableService.getOwnWeek.and.returnValue(of([{ ...session('s1', '2026-12-14', '08:00'), professor_id: 'prof-1', professor_name: 'Ada Lovelace' }]));
+        timetableService.getById.and.returnValue(of({ id: 't1' } as Timetable));
+        let week: StudentWeek | undefined;
+        TestBed.inject(StudentWeekStore).week(new Date(2026, 11, 14)).subscribe((value) => (week = value));
+        expect(week?.sessions[0].professor_name).toBe('PO Ada Lovelace');
     });
 });

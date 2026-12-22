@@ -9,7 +9,7 @@ import { EXPORT_SERVICE } from '../../export/export.service';
 import { ImportConfig } from '../../import/import.model';
 import { ImportDialog } from '../../import/import-dialog/import-dialog';
 import { ColumnDef, defaultVisibleKeys, shownColumns } from '../column.model';
-import { toTableDocument } from '../table-export';
+import { TableSelection, toTableDocument } from '../table-export';
 import { TableQuery } from '../table-query';
 
 type Busy = 'print' | 'excel' | null;
@@ -45,10 +45,10 @@ const STORAGE_PREFIX = 'smartcampus.columns.';
                 </fieldset>
             </p-popover>
             }
-            <p-button icon="pi pi-print" severity="secondary" [text]="true" size="small" pTooltip="Imprimer" tooltipPosition="top"
-                ariaLabel="Imprimer la liste" [loading]="busy() === 'print'" [disabled]="busy() !== null" (onClick)="print()" />
-            <p-button icon="pi pi-file-excel" severity="secondary" [text]="true" size="small" pTooltip="Exporter en Excel" tooltipPosition="top"
-                ariaLabel="Exporter la liste en Excel" [loading]="busy() === 'excel'" [disabled]="busy() !== null" (onClick)="excel()" />
+            <p-button icon="pi pi-print" severity="secondary" [text]="true" size="small" [pTooltip]="printLabel()" tooltipPosition="top"
+                [ariaLabel]="selection() ? printLabel() : 'Imprimer la liste'" [loading]="busy() === 'print'" [disabled]="busy() !== null" (onClick)="print()" />
+            <p-button icon="pi pi-file-excel" severity="secondary" [text]="true" size="small" [pTooltip]="excelLabel()" tooltipPosition="top"
+                [ariaLabel]="selection() ? excelLabel() : 'Exporter la liste en Excel'" [loading]="busy() === 'excel'" [disabled]="busy() !== null" (onClick)="excel()" />
             <p-button icon="pi pi-refresh" severity="secondary" [text]="true" size="small" pTooltip="Actualiser" tooltipPosition="top"
                 ariaLabel="Actualiser la liste" [disabled]="refreshing()" (onClick)="refresh.emit()" />
             @if (importConfig(); as config) {
@@ -93,8 +93,13 @@ export class TableToolbar<T> implements OnInit {
     readonly title = input.required<string>();
     readonly subtitle = input<string | undefined>(undefined);
     readonly columns = input.required<readonly ColumnDef<T>[]>();
-    /** Les lignes affichées : déjà filtrées. */
+    /** Les lignes à imprimer et exporter : les lignes filtrées, ou les seules lignes cochées. */
     readonly rows = input.required<readonly T[]>();
+    /**
+     * Quand `rows` ne contient que les lignes cochées : leur nombre parmi les lignes filtrées. La
+     * barre le dit (« Imprimer la sélection (3) ») et le document aussi.
+     */
+    readonly selection = input<TableSelection | null>(null);
     readonly query = input<TableQuery | undefined>(undefined);
     readonly refreshing = input(false);
     /** Import Excel, seulement quand la page le permet. */
@@ -107,6 +112,8 @@ export class TableToolbar<T> implements OnInit {
 
     readonly busy = signal<Busy>(null);
     readonly importVisible = signal(false);
+    readonly printLabel = computed(() => (this.selection() ? `Imprimer la sélection (${this.selection()!.count})` : 'Imprimer'));
+    readonly excelLabel = computed(() => (this.selection() ? `Exporter la sélection en Excel (${this.selection()!.count})` : 'Exporter en Excel'));
     readonly hideableColumns = computed(() => this.columns().filter((column) => column.hideable !== false));
 
     ngOnInit(): void {
@@ -181,7 +188,8 @@ export class TableToolbar<T> implements OnInit {
             columns: shownColumns(this.columns(), this.visibleKeys()),
             allColumns: this.columns(),
             rows: this.rows(),
-            query: this.query()
+            query: this.query(),
+            selection: this.selection()
         });
     }
 

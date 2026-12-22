@@ -1,0 +1,43 @@
+<app-content-subtopbar kicker="Mes cours" [title]="course()?.name || 'Cours'" />
+
+<div class="card student-course">
+    <a class="student-course__back" routerLink="/academic/my-studies">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i>
+        <span>Mes cours</span>
+    </a>
+
+    @if (loading()) {
+        <p class="student-course__state" role="status">Chargement du cours…</p>
+    } @else if (failed()) {
+        <p class="student-course__state" role="alert">Impossible de charger ce cours. Réessayez plus tard.</p>
+    } @else if (!course()) {
+        <p class="student-course__state">Ce cours ne fait pas partie de votre promotion.</p>
+    } @else {
+        @let current = course()!;
+        <header class="student-course__header">
+            <h2>{{ current.name }}</h2>
+            <p>{{ current.code }}</p>
+        </header>
+
+        <section aria-labelledby="course-description">
+            <h3 id="course-description">Description</h3>
+            <p class="student-course__description">{{ current.description || 'Aucune description.' }}</p>
+        </section>
+
+        <section aria-labelledby="course-speakers">
+            <h3 id="course-speakers">Intervenants</h3>
+            @if (speakers().length) {
+                <ul class="student-course__speakers">
+                    @for (speaker of speakers(); track speaker.name) {
+                        <li>
+                            <span class="student-course__speaker">{{ speaker.name }}</span>
+                            <span class="student-course__role">{{ speaker.role }}</span>
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <p class="student-course__state">Aucun intervenant pour le moment.</p>
+            }
+        </section>
+    }
+</div>
