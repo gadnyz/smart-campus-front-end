@@ -1,4 +1,5 @@
 <p-toast />
+<p-confirmdialog />
 
 <app-content-subtopbar kicker="Académique" title="Professeurs" [actions]="actions()" />
 
@@ -6,16 +7,18 @@
     <p-table styleClass="stack-table" #dt [value]="list.rows()" [loading]="loading()" [paginator]="true" [rows]="10"
         [rowsPerPageOptions]="[10, 20, 50]"
         [rowHover]="true"
-        dataKey="id" sortField="grade_label" [sortOrder]="1" rowGroupMode="subheader" groupRowsBy="grade_label"
+        dataKey="id" [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true" sortField="grade_label" [sortOrder]="1" rowGroupMode="subheader" groupRowsBy="grade_label"
         responsiveLayout="scroll"
         currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} professeurs"
         [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '48rem' }">
         <ng-template pTemplate="caption">
             <div class="flex flex-col gap-3">
                 <div class="flex items-center justify-between gap-3">
-                    <div class="font-semibold text-xl">Corps enseignant par grade</div>
-                    <app-table-toolbar title="Corps enseignant" storageKey="academic.professors" [columns]="list.columns" [rows]="list.rows()"
-                        [query]="list.query()" [refreshing]="loading()" [(visibleKeys)]="list.visibleKeys" (refresh)="reload()" />
+                    <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="deleting()"
+                        [labels]="{ one: 'professeur sélectionné', many: 'professeurs sélectionnés' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Corps enseignant" storageKey="academic.professors" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="reload()" />
                 </div>
                 <app-data-filter [columns]="list.columns" [rows]="rows()" [(query)]="list.query" searchPlaceholder="Nom, e-mail ou matricule…">
                     @if (!facultyLocked()) {
@@ -32,7 +35,7 @@
 
         <ng-template pTemplate="groupheader" let-row>
             <tr pRowGroupHeader>
-                <td [attr.colspan]="list.shownColumns().length + 1">
+                <td [attr.colspan]="list.shownColumns().length + 2">
                     <span class="font-semibold">{{ row.grade_label }}</span>
                 </td>
             </tr>
@@ -40,6 +43,7 @@
 
         <ng-template pTemplate="header">
             <tr>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher tous les professeurs de la page" /></th>
                 @for (column of list.shownColumns(); track column.key) {
                 <th>{{ column.label }}</th>
                 }
@@ -49,6 +53,9 @@
 
         <ng-template pTemplate="body" let-row>
             <tr class="clickable-row" (click)="openDetail(row)">
+                <td (click)="$event.stopPropagation()">
+                    <p-tableCheckbox [value]="row" [ariaLabel]="'Cocher ' + row.display_name" />
+                </td>
                 @for (column of list.shownColumns(); track column.key) {
                 <td [attr.data-label]="column.label">{{ list.cellText(column, row) || '—' }}</td>
                 }
@@ -63,7 +70,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="list.shownColumns().length + 1">Aucun professeur.</td>
+                <td [attr.colspan]="list.shownColumns().length + 2">Aucun professeur.</td>
             </tr>
         </ng-template>
     </p-table>
@@ -76,10 +83,16 @@
             <div>
                 <label class="block text-sm text-color-secondary mb-1" for="last_name">Nom *</label>
                 <input pInputText id="last_name" formControlName="last_name" class="w-full" />
+                @if (isInvalid('last_name')) {
+                <small class="text-red-500 block mt-1">Le nom est obligatoire.</small>
+                }
             </div>
             <div>
                 <label class="block text-sm text-color-secondary mb-1" for="first_name">Prénom *</label>
                 <input pInputText id="first_name" formControlName="first_name" class="w-full" />
+                @if (isInvalid('first_name')) {
+                <small class="text-red-500 block mt-1">Le prénom est obligatoire.</small>
+                }
             </div>
             <div class="md:col-span-2">
                 <label class="block text-sm text-color-secondary mb-1" for="middle_name">Postnom</label>
@@ -97,14 +110,20 @@
             @if (!facultyLocked()) {
             <div>
                 <label class="block text-sm text-color-secondary mb-1" for="faculty_id">Faculté *</label>
-                <p-select formControlName="faculty_id" [options]="facultyOptions()" optionLabel="label"
+                <p-select inputId="faculty_id" formControlName="faculty_id" [options]="facultyOptions()" optionLabel="label"
                     optionValue="value" appendTo="body" class="w-full" />
+                @if (isInvalid('faculty_id')) {
+                <small class="text-red-500 block mt-1">Choisissez la faculté.</small>
+                }
             </div>
             }
             <div>
                 <label class="block text-sm text-color-secondary mb-1" for="professor_grade_id">Grade *</label>
                 <p-select inputId="professor_grade_id" formControlName="professor_grade_id" [options]="gradeOptions()"
                     optionLabel="label" optionValue="value" appendTo="body" class="w-full" />
+                @if (isInvalid('professor_grade_id')) {
+                <small class="text-red-500 block mt-1">Choisissez le grade.</small>
+                }
             </div>
             <div>
                 <label class="block text-sm text-color-secondary mb-1" for="marital_status">État civil</label>
@@ -131,6 +150,9 @@
             <div class="md:col-span-2">
                 <label class="block text-sm text-color-secondary mb-1" for="email">E-mail *</label>
                 <input pInputText id="email" formControlName="email" class="w-full" />
+                @if (isInvalid('email')) {
+                <small class="text-red-500 block mt-1">Saisissez une adresse e-mail valide.</small>
+                }
             </div>
         </div>
         <div class="flex justify-end gap-2">

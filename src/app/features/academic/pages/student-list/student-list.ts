@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -14,6 +14,7 @@ import { ToastModule } from 'primeng/toast';
 import { map } from 'rxjs';
 import { DetailNavigationService } from '@/app/shared/navigation/detail-navigation.service';
 import { ContentSubtopbar } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { BulkActions } from '@/app/shared/data-table/bulk-actions/bulk-actions';
 import { ColumnDef, cellText, defaultVisibleKeys, shownColumns } from '@/app/shared/data-table/column.model';
 import { DataFilter } from '@/app/shared/data-table/data-filter/data-filter';
 import { TableToolbar } from '@/app/shared/data-table/table-toolbar/table-toolbar';
@@ -34,6 +35,11 @@ export const STUDENT_LOAD_LIMIT = 1000;
 /** La promotion d'un étudiant : « L1 Génie Logiciel ». */
 export function studentPromotion(student: Student): string {
     return promotionLabel({ code: student.level_code, name: student.level_name }, student.program_name || student.program_code);
+}
+
+/** Ordre stable au chargement : nom affiché, puis matricule pour départager (l'API n'en garantit aucun). */
+export function compareStudents(a: Student, b: Student): number {
+    return studentDisplayName(a).localeCompare(studentDisplayName(b), 'fr', { sensitivity: 'base' }) || (a.matricule ?? '').localeCompare(b.matricule ?? '', 'fr');
 }
 
 /** Les colonnes de la liste, déclarées une fois : affichage, recherche, filtres, tri et export. */
@@ -63,15 +69,18 @@ export const STUDENT_COLUMNS: ColumnDef<Student>[] = [
  * - la recherche (nom, matricule, promotion), les filtres avancés, le tri et la pagination se
  *   font dans le navigateur, sur les étudiants chargés pour ce périmètre.
  *
- * Imprimer et exporter reprennent exactement les lignes filtrées et triées.
+ * Imprimer et exporter reprennent exactement les lignes filtrées et triées, ou les seules lignes
+ * cochées. L'API ne crée ni ne supprime d'étudiant (ils naissent de l'admission) : pas d'import,
+ * de duplication ni d'action groupée, les cases servent à choisir les lignes à imprimer.
  */
 @Component({
     selector: 'app-student-list',
     standalone: true,
-    imports: [CommonModule, FormsModule, ButtonModule, CardModule, SelectModule, TableModule, ToastModule, ContentSubtopbar, DataFilter, TableToolbar],
+    imports: [CommonModule, FormsModule, ButtonModule, CardModule, SelectModule, TableModule, ToastModule, BulkActions, ContentSubtopbar, DataFilter, TableToolbar],
     templateUrl: './student-list.html',
     styleUrl: './student-list.scss',
-    providers: [MessageService]
+    providers: [MessageService],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentListPage implements OnInit {
     private readonly studentService = inject(StudentService);
@@ -97,6 +106,14 @@ export class StudentListPage implements OnInit {
     readonly query = signal<TableQuery>(EMPTY_QUERY);
     /** Les lignes affichées, imprimées et exportées. */
     readonly visibleStudents = computed(() => applyQuery(this.students(), this.columns, this.query()));
+    /** Étudiants cochés ; vidé quand la recherche, les filtres ou le périmètre changent. */
+    readonly selected = signal<Student[]>([]);
+    /** Lignes imprimées et exportées : les cochées s'il y en a, dans l'ordre affiché (pas celui des clics). */
+    readonly printedRows = computed(() => {
+        const ids = new Set(this.selected().map((student) => student.id));
+        return ids.size ? this.visibleStudents().filter((student) => ids.has(student.id)) : this.visibleStudents();
+    });
+    readonly printSelection = computed(() => (this.selected().length ? { count: this.printedRows().length, total: this.visibleStudents().length } : null));
     readonly truncated = computed(() => this.totalElements() > this.students().length);
 
     readonly facultyFilter = signal<string | null>(null);
@@ -125,6 +142,11 @@ export class StudentListPage implements OnInit {
         resetPageOnChange(this.query, this.table);
         // Fiche précédente / suivante : dans l'ordre affiché, filtres compris.
         effect(() => this.registerNavigation(this.visibleStudents()));
+        // Une ligne cochée ne doit jamais être cachée par un filtre.
+        effect(() => {
+            this.query();
+            untracked(() => this.selected.set([]));
+        });
     }
 
     ngOnInit(): void {
@@ -201,12 +223,14 @@ export class StudentListPage implements OnInit {
         this.loading.set(true);
         this.studentService.getAll(this.scopeQuery()).subscribe({
             next: (response) => {
-                this.students.set(response.content);
+                this.students.set([...response.content].sort(compareStudents));
+                this.selected.set([]);
                 this.totalElements.set(response.total_elements);
                 this.loading.set(false);
             },
             error: (error: unknown) => {
                 this.students.set([]);
+                this.selected.set([]);
                 this.totalElements.set(0);
                 this.loading.set(false);
                 this.showError(error instanceof HttpErrorResponse ? apiErrorMessage(error, 'Impossible de charger les étudiants.') : 'Impossible de charger les étudiants.');

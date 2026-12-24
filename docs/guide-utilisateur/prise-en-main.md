@@ -69,7 +69,7 @@ Pour choisir un nouveau mot de passe :
 L'écran se compose de trois zones :
 
 - **la barre supérieure**, avec le nom de l'application, la cloche des **Notifications** et le bouton **Profil utilisateur** (en haut à droite) ;
-- **le menu latéral**, organisé en sections : **Tableau de bord**, **Académique**, **Planification**, **Admission** et **Configuration** ;
+- **le menu latéral** : **Tableau de bord** en haut, puis un bloc par module (**Académique**, **Planification**, **Admission**) qui s'ouvre ou se ferme d'un clic sur son nom, et **Paramètres** en bas. Le module de la page affichée s'ouvre de lui-même, et les modules ouverts le restent d'une visite à l'autre ;
 - **la zone de travail**. En haut, une barre rappelle où vous êtes (par exemple « Académique » puis « Facultés ») et regroupe les boutons de l'écran, comme **Nouvelle faculté** ou **Modifier**. Quand les boutons sont nombreux, les moins utilisés sont rangés dans le menu **Autres actions** (⋮).
 
 Une section du menu n'apparaît que si votre profil donne accès à au moins un de ses écrans.
@@ -147,12 +147,12 @@ Dans le menu du compte, cliquez sur **Se déconnecter**. Vous revenez à la page
 
 ## Travailler avec les listes
 
-Les listes **Candidatures**, **Étudiants**, **Professeurs**, **Cours** et **Salles** partagent les mêmes outils. Les autres listes proposent au moins un champ de recherche.
+Les listes **Candidatures**, **Étudiants**, **Professeurs**, **Facultés**, **UE**, **Cours**, **Années académiques**, **Semestres**, **Niveaux**, **Grades professeurs**, **Salles** et **Utilisateurs** partagent les mêmes outils. Les autres listes proposent au moins un champ de recherche.
 
 ### Rechercher et filtrer
 
 - **Rechercher…** : tapez un mot. La liste ne garde que les lignes qui le contiennent.
-- **Listes déroulantes** à côté de la recherche, par exemple **Toutes les facultés** ou **Tous les statuts** : elles restreignent la liste.
+- **Listes déroulantes** à côté de la recherche, par exemple **Toutes les facultés** : elles restreignent la liste.
 - **Filtres** : un filtre précis sur une colonne.
 
 Pour ajouter un filtre :
@@ -172,10 +172,18 @@ Ces boutons sont des icônes situées au-dessus du tableau. Leur nom s'affiche a
 | Bouton | Effet |
 |---|---|
 | **Colonnes** | Choisir les colonnes affichées. **Colonnes par défaut** rétablit le choix initial. |
-| **Imprimer** | Imprime la liste telle qu'elle est affichée : lignes filtrées et colonnes choisies. |
-| **Exporter en Excel** | Télécharge la liste affichée dans un fichier Excel. |
+| **Imprimer** | Imprime la liste telle qu'elle est affichée : lignes filtrées et colonnes choisies. Une première colonne **N°** numérote les lignes ; l'en-tête rappelle les filtres actifs. |
+| **Exporter en Excel** | Télécharge la liste affichée dans un fichier Excel brut, prêt à retravailler : la première ligne porte les noms des colonnes (**N°** en premier), sans titre ni mise en forme. |
 | **Actualiser** | Recharge la liste depuis le serveur. |
-| **Importer** | Crée des éléments à partir d'un fichier Excel. Présent seulement sur certaines listes, par exemple les **Salles**. |
+| **Importer** | Crée des éléments à partir d'un fichier Excel. Présent seulement sur certaines listes (**Salles**, **Utilisateurs**, **Professeurs**, **Facultés**, **UE**, **Cours**, **Semestres**, **Niveaux**, **Grades professeurs**) et pour les personnes autorisées à créer. |
+
+### Cocher des lignes
+
+Sur les listes **Candidatures**, **Étudiants**, **Professeurs**, **Facultés**, **UE**, **Cours**, **Années académiques**, **Semestres**, **Niveaux**, **Grades professeurs**, **Salles** et **Utilisateurs**, une case à cocher précède chaque ligne ; celle de l'en-tête coche toutes les lignes de la page affichée.
+
+- Avec des lignes cochées, **Imprimer** et **Exporter en Excel** ne reprennent qu'elles, dans l'ordre de la liste, numérotées de 1 à n. Le bouton devient par exemple « Imprimer la sélection (3) » et l'impression indique « Sélection : 3 éléments sur 42 ».
+- Une barre apparaît au-dessus du tableau, à gauche des boutons : le nombre de lignes cochées, les actions groupées permises (par exemple **Supprimer**) et **Désélectionner**.
+- Changer la recherche ou un filtre décoche tout.
 
 ### Importer depuis Excel
 

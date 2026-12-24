@@ -5,13 +5,10 @@
 <p-card>
     <div class="list-header">
         <div>
-            <h3 class="list-title">Liste des étudiants</h3>
-            <span class="text-color-secondary">
-                {{ visibleStudents().length }} étudiant(s)@if (visibleStudents().length !== students().length) { sur {{ students().length }} }
-            </span>
+            <app-bulk-actions [count]="selected().length" [labels]="{ one: 'étudiant sélectionné', many: 'étudiants sélectionnés' }" (clear)="selected.set([])" />
         </div>
         <app-table-toolbar title="Liste des étudiants" storageKey="academic.students" [subtitle]="subtitle()" [columns]="columns"
-            [rows]="visibleStudents()" [query]="query()" [refreshing]="loading()" [(visibleKeys)]="visibleKeys" (refresh)="reload()" />
+            [rows]="printedRows()" [selection]="printSelection()" [query]="query()" [refreshing]="loading()" [(visibleKeys)]="visibleKeys" (refresh)="reload()" />
     </div>
 
     <!-- Recherche, puis les listes de l'API (faculté, programme, promotion), puis les filtres. -->
@@ -34,11 +31,12 @@
     </p>
     }
 
-    <p-table styleClass="stack-table" [value]="visibleStudents()" [loading]="loading()" dataKey="id" [rowHover]="true" [paginator]="true"
+    <p-table styleClass="stack-table" [value]="visibleStudents()" [loading]="loading()" dataKey="id" [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true" [rowHover]="true" [paginator]="true"
         [rows]="10" [rowsPerPageOptions]="[10, 25, 50]" [showCurrentPageReport]="true"
         currentPageReportTemplate="{first} à {last} sur {totalRecords}" [tableStyle]="{ 'min-width': '48rem' }">
         <ng-template pTemplate="header">
             <tr>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher tous les étudiants de la page" /></th>
                 @for (column of shownList(); track column.key) {
                 <th>{{ column.label }}</th>
                 }
@@ -47,6 +45,9 @@
         </ng-template>
         <ng-template pTemplate="body" let-student>
             <tr class="clickable-row" (click)="openDetail(student)">
+                <td (click)="$event.stopPropagation()">
+                    <p-tableCheckbox [value]="student" [ariaLabel]="'Cocher ' + displayName(student)" />
+                </td>
                 @for (column of shownList(); track column.key) {
                 <td [attr.data-label]="column.label">
                     @if (column.key === 'name') {
@@ -66,7 +67,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="shownList().length + 1">Aucun étudiant trouvé.</td>
+                <td [attr.colspan]="shownList().length + 2">Aucun étudiant trouvé.</td>
             </tr>
         </ng-template>
     </p-table>

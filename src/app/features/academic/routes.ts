@@ -13,6 +13,8 @@ import { ProfessorDetailPage } from './pages/professor-detail/professor-detail';
 import { StudentListPage } from './pages/student-list/student-list';
 import { StudentDetailPage } from './pages/student-detail/student-detail';
 import { MyCoursesPage } from './pages/my-courses/my-courses';
+import { StudentCoursesPage } from './pages/student-courses/student-courses';
+import { StudentCourseDetailPage } from './pages/student-course-detail/student-course-detail';
 
 
 /**
@@ -81,6 +83,25 @@ export default [
         data: {
             permissions: [...AcademicManage.Course, AcademicPermission.CourseReadOwn, AcademicPermission.ProfessorReadOwn],
             mode: 'any'
+        }
+    },
+    {
+        // Les cours de la promotion de l'étudiant connecté.
+        path: 'my-studies',
+        component: StudentCoursesPage,
+        canActivate: [permissionGuard],
+        data: {
+            permissions: [AcademicPermission.StudentReadOwn, AcademicPermission.CourseReadPromotion],
+            mode: 'all'
+        }
+    },
+    {
+        path: 'my-studies/:id',
+        component: StudentCourseDetailPage,
+        canActivate: [permissionGuard],
+        data: {
+            permissions: [AcademicPermission.StudentReadOwn, AcademicPermission.CourseReadPromotion],
+            mode: 'all'
         }
     },
     {

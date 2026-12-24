@@ -99,6 +99,7 @@ Le tableau de bord de l'étudiant réunit les cours du jour et le prochain cours
 
 | Menu | Contenu |
 |---|---|
+| **Académique › Mes cours** | La liste des cours de votre promotion. Cliquez sur un cours pour voir sa description et ses intervenants (titulaire et assistants, avec leur grade). En lecture seule. |
 | **Planification › Mon horaire** | L'horaire de votre promotion. Seuls les horaires validés sont visibles. Voir [Emplois du temps](emplois-du-temps.md#consulter-son-horaire). |
 | **Académique › Ma faculté** | Votre faculté, ses programmes et sa direction, en consultation. |
 | **Admission › Mon dossier** | Votre dossier d'admission, en consultation. Visible si votre compte vient d'une candidature en ligne. |

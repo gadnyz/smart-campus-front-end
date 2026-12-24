@@ -30,6 +30,31 @@ Ordre de saisie conseillé : faculté, puis programmes, puis UE, puis cours, pui
 
 **Résultat attendu :** le message « Faculté … créée. » s'affiche, et la faculté apparaît dans la liste.
 
+### La liste des facultés
+
+La liste affiche le **Code** et le **Nom** de chaque faculté, triées par nom. Cliquez sur une ligne pour ouvrir la fiche ; **Précédent** et **Suivant** suivent ensuite l'ordre de la liste. Cochez des facultés pour n'imprimer ou n'exporter qu'elles (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des facultés
+
+1. Cliquez sur **Importer** au-dessus de la liste.
+2. Remplissez une ligne par faculté : **Code** et **Nom**, tous deux obligatoires.
+3. Déposez le fichier, vérifiez l'aperçu, puis cliquez sur **Importer N ligne(s)**.
+
+**Résultat attendu :** les facultés importées apparaissent dans la liste. Une ligne dont le code existe déjà est refusée et signalée dans le bilan.
+
+### Dupliquer une faculté
+
+Cliquez sur le bouton **Dupliquer** (icône de copie) de la ligne. La copie est créée aussitôt, sans fenêtre : le code et le nom d'origine sont suivis de « -COPIE » (« -COPIE2 », « -COPIE3 »… si la valeur est déjà prise), par exemple « FSI-COPIE » et « Faculté des Sciences Informatiques-COPIE ».
+
+**Résultat attendu :** le message « FSI dupliquée : FSI-COPIE. » s'affiche et la copie apparaît dans la liste. Les programmes et le staff de direction ne sont pas copiés. Ouvrez la copie pour corriger son code et son nom.
+
+### Supprimer plusieurs facultés
+
+1. Cochez les facultés à supprimer.
+2. Dans la barre qui apparaît, cliquez sur **Supprimer**, puis confirmez.
+
+**Résultat attendu :** le message « N supprimée(s) » s'affiche. Si le serveur refuse certaines suppressions, le message indique le nombre d'échecs et la raison du premier.
+
 ### La fiche d'une faculté
 
 Cliquez sur une faculté pour ouvrir sa fiche. Elle présente :
@@ -82,7 +107,34 @@ Le menu **Académique › Ma faculté** ouvre la fiche de la faculté de votre c
 3. Choisissez la **Faculté** et saisissez le **Code** (par exemple « UE-INFO-01 »).
 4. Cliquez sur **Enregistrer**.
 
-**Résultat attendu :** l'UE apparaît dans la **Liste des UE**. Pour l'inscrire dans une promotion, ouvrez sa fiche. Les listes **Faculté**, **Programme** et **Niveau**, au-dessus de la liste, filtrent les UE affichées.
+**Résultat attendu :** l'UE apparaît dans la liste. Pour l'inscrire dans une promotion, ouvrez sa fiche.
+
+### La liste des UE
+
+Choisissez d'abord une **Faculté** : la liste affiche son catalogue, avec le **Code** de chaque UE et ses **Promotions** (« Aucune promotion » si elle n'est inscrite nulle part). Choisissez ensuite un **Programme** et un **Niveau** pour voir le curriculum de cette promotion : les colonnes deviennent **Code**, **Bloc**, **Cours** (nombre de cours rattachés) et **Crédits** (total des crédits de ces cours). Chaque vue garde sa propre recherche, ses filtres et son choix de colonnes.
+
+Cliquez sur une ligne pour ouvrir la fiche de l'UE. Cochez des UE pour n'imprimer ou n'exporter qu'elles (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des UE
+
+1. Cliquez sur **Importer** au-dessus de la liste.
+2. Remplissez une ligne par UE : **Code** et **Faculté** (par son code, par exemple FSI, ou son nom). Un compte limité à sa faculté n'a pas de colonne **Faculté**.
+3. Déposez le fichier, vérifiez l'aperçu, puis cliquez sur **Importer N ligne(s)**.
+
+**Résultat attendu :** les UE importées entrent au catalogue de la faculté. Leur inscription dans une promotion se fait ensuite depuis leur fiche.
+
+### Dupliquer une UE
+
+Cliquez sur le bouton **Dupliquer** (icône de copie) de la ligne. La copie est créée aussitôt, sans fenêtre, dans la même faculté, avec le code d'origine suivi de « -COPIE » (« -COPIE2 », « -COPIE3 »… si ce code est déjà pris).
+
+**Résultat attendu :** le message « UE-INFO-01 dupliquée : UE-INFO-01-COPIE. » s'affiche. Les inscriptions en promotion et les cours rattachés ne sont pas copiés : ouvrez la copie pour l'inscrire dans une promotion.
+
+### Supprimer plusieurs UE
+
+1. Cochez les UE à supprimer.
+2. Dans la barre qui apparaît, cliquez sur **Supprimer**, puis confirmez.
+
+**Résultat attendu :** le message « N supprimée(s) » s'affiche ; les UE supprimées disparaissent du catalogue et de toutes les promotions. Si le serveur refuse certaines suppressions, le message indique le nombre d'échecs et la raison du premier.
 
 ### La fiche d'une UE
 
@@ -110,7 +162,22 @@ Cliquez sur une UE pour ouvrir sa fiche. Elle affiche le **Total crédits de l'U
 
 **Résultat attendu :** le message « Cours … créé. » s'affiche. Pour rattacher le cours à une UE, ouvrez la fiche de l'UE.
 
-La liste affiche **Code**, **Nom**, **Crédits** et **Description**. Choisissez une faculté, un programme et un niveau pour voir les cours d'une promotion.
+La liste affiche **Code**, **Nom** et **Crédits** ; la **Description** s'ajoute avec le bouton **Colonnes**. Choisissez une faculté, un programme et un niveau pour voir les cours d'une promotion. Cochez des cours pour n'imprimer ou n'exporter qu'eux (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des cours
+
+1. Dans la barre d'outils de la liste, cliquez sur **Importer**, puis téléchargez le modèle.
+2. Remplissez une ligne par cours : **Code** (20 caractères au plus), **Nom**, **Description**, **Crédits** (nombre entier) et **Faculté** (par son code, par exemple FSI, ou son nom). Un compte limité à sa faculté n'a pas de colonne **Faculté**.
+3. Chargez le fichier, corrigez les lignes signalées, puis lancez l'import.
+
+**Résultat attendu :** un cours est créé au catalogue pour chaque ligne valide. Un code déjà utilisé est refusé par le serveur, avec son motif sur la ligne concernée.
+
+### Dupliquer un cours
+
+1. Sur la ligne du cours, cliquez sur l'icône **Dupliquer** (deux feuilles).
+2. La confirmation indique le code de la copie : le code d'origine suivi de « -COPIE » (« -COPIE2 » s'il est déjà pris). Cliquez sur **Dupliquer**.
+
+**Résultat attendu :** le message « INF-101 dupliqué : INF-101-COPIE. » s'affiche et la copie apparaît dans la liste, avec la même faculté, le même nom, la même description et les mêmes crédits. Les rattachements aux UE et les intervenants ne sont pas copiés. Ouvrez la copie pour corriger son code et son nom. Si le code de la copie est déjà pris, le dialogue **Dupliquer …** s'ouvre prérempli pour en saisir un autre.
 
 ### La fiche d'un cours
 

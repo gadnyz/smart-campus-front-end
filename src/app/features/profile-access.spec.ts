@@ -98,7 +98,11 @@ describe('Accès par profil (menus et routes)', () => {
 
     it('should keep students and professors on their personal screens', () => {
         // Le professeur lit la liste des professeurs ; l'étudiant non, le back la lui refuse malgré `professor:read:faculty`.
-        expect(menu('STUDENT')).toEqual(['Ma faculté', 'Mon horaire']);
+        // « Mes cours » de l'étudiant : les cours de sa promotion (`my-studies`), pas ceux d'un enseignant.
+        expect(menu('STUDENT')).toEqual(['Ma faculté', 'Mes cours', 'Mon horaire']);
+        expect(routeOpen('STUDENT', academicRoutes, 'my-studies')).toBeTrue();
+        expect(routeOpen('STUDENT', academicRoutes, 'my-courses')).toBeFalse();
+        expect(routeOpen('PROFESSOR', academicRoutes, 'my-studies')).toBeFalse();
         expect(routeOpen('STUDENT', academicRoutes, 'professors')).toBeFalse();
         expect(routeOpen('STUDENT', academicRoutes, 'professors/:id')).toBeFalse();
         expect(menu('PROFESSOR')).toEqual(['Ma faculté', 'Mes cours', 'Professeurs', 'Mon horaire']);

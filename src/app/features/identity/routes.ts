@@ -20,8 +20,5 @@ export default [
     { path: 'users/new', redirectTo: '/settings/identity/users/new', pathMatch: 'full' },
     { path: 'users/:id', component: IdentityUserRedirect },
     { path: 'users', redirectTo: '/settings/identity/users', pathMatch: 'full' },
-    { path: 'roles', redirectTo: '/settings/identity/roles', pathMatch: 'full' },
-    { path: 'privileges', redirectTo: '/settings/identity/privileges', pathMatch: 'full' },
-    { path: 'business-profiles', redirectTo: '/settings/identity/business-profiles', pathMatch: 'full' },
     { path: '', redirectTo: 'profile', pathMatch: 'full' }
 ] as Routes;

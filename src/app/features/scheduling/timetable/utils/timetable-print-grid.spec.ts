@@ -35,6 +35,7 @@ describe('timetable-print-grid', () => {
         expect(weekPeriod('2026-10-19')).toBe('Du 19 au 25 octobre 2026');
         expect(weekPeriod('2026-09-28')).toBe('Du 28 septembre au 4 octobre 2026');
         expect(weekPeriod('2026-12-28')).toBe('Du 28 décembre 2026 au 3 janvier 2027');
+        expect(weekPeriod('2026-12-14', '2026-12-19')).toBe('Du 14 au 19 décembre 2026');
     });
 
     it('should lay out Monday to Saturday, one row per time slot, with a pause row between morning and afternoon', () => {
@@ -48,9 +49,11 @@ describe('timetable-print-grid', () => {
         );
 
         expect(grid.weekLabel).toBe('Semaine 43');
-        expect(grid.period).toBe('Du 19 au 25 octobre 2026');
+        // Sans dimanche, la période s'arrête au samedi.
+        expect(grid.period).toBe('Du 19 au 24 octobre 2026');
         expect(grid.days.map((day) => day.weekday)).toEqual(['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']);
         expect(grid.days[0].label).toBe('19 octobre');
+        expect(grid.days.map((day) => day.columnLabel)).toEqual(['Lundi 19', 'Mardi 20', 'Mercredi 21', 'Jeudi 22', 'Vendredi 23', 'Samedi 24']);
         expect(grid.rows.map((row) => (row.kind === 'slot' ? row.label : 'pause'))).toEqual(['8h00 - 12h00', 'pause', '13h00 - 17h00']);
 
         const morning = grid.rows[0];
@@ -65,6 +68,8 @@ describe('timetable-print-grid', () => {
         );
         expect(grid.days.length).toBe(7);
         expect(grid.days[6].weekday).toBe('Dimanche');
+        expect(grid.days[6].columnLabel).toBe('Dimanche 25');
+        expect(grid.period).toBe('Du 19 au 25 octobre 2026');
         expect(grid.rows.every((row) => row.kind === 'slot')).toBeTrue();
     });
 

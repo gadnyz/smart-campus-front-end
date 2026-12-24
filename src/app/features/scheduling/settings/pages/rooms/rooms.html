@@ -4,36 +4,29 @@
 <app-content-subtopbar kicker="Paramètres" title="Salles" [actions]="actions()" />
 
 <div class="card">
-    <p-table styleClass="stack-table"
-        #dt
-        [value]="filteredRooms()"
-        [loading]="loading()"
-        [paginator]="true"
-        [rows]="10"
-        [rowsPerPageOptions]="[10, 20, 50]"
-        [globalFilterFields]="['name', 'location']"
-        [rowHover]="true"
-        dataKey="id"
-        responsiveLayout="scroll"
-        currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} salles"
-        [showCurrentPageReport]="true"
-        [tableStyle]="{ 'min-width': '44rem' }"
-    >
+    <p-table styleClass="stack-table" [value]="list.rows()" [loading]="loading()" [paginator]="true" [rows]="10"
+        [rowsPerPageOptions]="[10, 20, 50]" [rowHover]="true" dataKey="id"
+        [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true"
+        responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} salles"
+        [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '44rem' }">
         <ng-template pTemplate="caption">
             <div class="flex flex-col gap-3">
-            <div class="flex items-center justify-between gap-3">
-                <div class="font-semibold text-xl">Liste des salles</div>
-                <app-table-toolbar title="Liste des salles" storageKey="scheduling.rooms" [columns]="columns" [rows]="filteredRooms()" [query]="query()"
-                    [refreshing]="loading()" [importConfig]="importConfig()" [(visibleKeys)]="visibleKeys" (refresh)="load()" />
-            </div>
+                <div class="flex items-center justify-between gap-3">
+                    <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="deleting()"
+                        [labels]="{ one: 'salle sélectionnée', many: 'salles sélectionnées' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Liste des salles" storageKey="scheduling.rooms" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="load()" />
+                </div>
                 <!-- L'API des salles ne filtre rien : le type se choisit dans les filtres, comme le reste. -->
-                <app-data-filter [columns]="columns" [rows]="rooms()" [(query)]="query" searchPlaceholder="Nom ou localisation…" />
+                <app-data-filter [columns]="list.columns" [rows]="rooms()" [(query)]="list.query" searchPlaceholder="Nom ou localisation…" />
             </div>
         </ng-template>
 
         <ng-template pTemplate="header">
             <tr>
-                @for (column of shownList(); track column.key) {
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher toutes les salles de la page" /></th>
+                @for (column of list.shownColumns(); track column.key) {
                 <th>{{ column.label }}</th>
                 }
                 <th class="row-actions-cell"><span class="sr-only">Actions</span></th>
@@ -42,7 +35,8 @@
 
         <ng-template pTemplate="body" let-room>
             <tr>
-                @for (column of shownList(); track column.key) {
+                <td><p-tableCheckbox [value]="room" [ariaLabel]="'Cocher la salle ' + room.name" /></td>
+                @for (column of list.shownColumns(); track column.key) {
                 <td [attr.data-label]="column.label">
                     @if (column.key === 'link') {
                     @if (room.link) {
@@ -51,12 +45,17 @@
                     —
                     }
                     } @else {
-                    {{ cellText(column, room) || '—' }}
+                    {{ list.cellText(column, room) || '—' }}
                     }
                 </td>
                 }
                 <td class="row-actions-cell">
                     <div class="row-actions">
+                        @if (canCreate()) {
+                        <button pButton type="button" icon="pi pi-copy" [rounded]="true" [text]="true" size="small" severity="secondary"
+                            [loading]="duplicating() === room.id" [disabled]="duplicating() !== null"
+                            [attr.aria-label]="'Dupliquer ' + room.name" (click)="duplicate(room)"></button>
+                        }
                         @if (canUpdate()) {
                         <button
                             pButton
@@ -89,7 +88,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td [attr.colspan]="shownList().length + 1">Aucune salle.</td>
+                <td [attr.colspan]="list.shownColumns().length + 2">Aucune salle.</td>
             </tr>
         </ng-template>
     </p-table>

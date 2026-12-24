@@ -336,10 +336,7 @@ export class StudentDetailPage implements OnInit {
         this.saving.set(true);
         this.studentService
             .update(student.id, {
-                faculty_id: raw.faculty_id,
-                program_id: raw.program_id,
-                level_id: raw.level_id,
-                academic_year_id: student.academic_year_id ?? null,
+                // Le parcours (faculté, programme, niveau, année) ne se modifie pas ici : `PUT /students/{id}` ne le prend pas.
                 first_name: blankToNull(raw.first_name),
                 last_name: blankToNull(raw.last_name),
                 middle_name: blankToNull(raw.middle_name),
@@ -378,7 +375,7 @@ export class StudentDetailPage implements OnInit {
                     study_city: blankToNull(raw.academic_background.study_city)
                 }
             })
-            .pipe(switchMap((updated) => this.studentService.getById(student.id).pipe(catchError(() => of(updated)))))
+            .pipe(switchMap((updated) => this.studentService.getDetail(student.id).pipe(catchError(() => of(updated)))))
             .subscribe({
                 next: (updated) => {
                     this.student.set({ ...updated, id: student.id });
@@ -396,7 +393,7 @@ export class StudentDetailPage implements OnInit {
     private loadStudent(id: string): void {
         this.loading.set(true);
         this.photoFailed.set(false);
-        this.studentService.getById(id).subscribe({
+        this.studentService.getDetail(id).subscribe({
             next: (student) => {
                 this.student.set(student);
                 this.patchForm(student);

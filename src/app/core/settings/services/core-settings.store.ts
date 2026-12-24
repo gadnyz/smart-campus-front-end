@@ -1,12 +1,14 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed } from '@angular/core';
 import { appBrand } from '@/app/core/config/app-brand';
-import { CoreSettings, DEFAULT_CORE_SETTINGS } from '../models/core-settings.model';
-import { readJsonStorage, writeJsonStorage } from './settings-storage.util';
 
-const STORAGE_KEY = 'smartcampus.settings.core';
+/** Ancienne clé des réglages e-mails et année courante, retirés de Paramètres › Système. */
+const LEGACY_STORAGE_KEY = 'smartcampus.settings.core';
 
 export type AppBrandView = {
     appName: string;
+    /** Version de l'application, lue dans la configuration (`environment.appVersion`). */
+    version: string;
+    userGuideUrl: string;
     university: string;
     university_website: string;
     footerTagline: string;
@@ -19,50 +21,24 @@ export type AppBrandView = {
     };
 };
 
-/** Runtime branding comes from appBrand; editable CORE settings are emails + academic year. */
+/** Identité de l'application (nom, version, université, logos), issue de la configuration. */
 @Injectable({ providedIn: 'root' })
 export class CoreSettingsStore {
-    private readonly state = signal<CoreSettings>(this.readNormalized());
-
-    readonly settings = this.state.asReadonly();
+    constructor() {
+        try {
+            localStorage.removeItem(LEGACY_STORAGE_KEY);
+        } catch {
+            // Stockage indisponible (navigation privée stricte) : rien à nettoyer.
+        }
+    }
 
     readonly brand = computed<AppBrandView>(() => ({
         appName: appBrand.appName,
+        version: appBrand.version,
+        userGuideUrl: appBrand.userGuideUrl,
         university: appBrand.university,
         university_website: appBrand.university_website,
         footerTagline: appBrand.footerTagline,
         logos: { ...appBrand.logos }
     }));
-
-    load(): CoreSettings {
-        const next = this.readNormalized();
-        this.state.set(next);
-        return next;
-    }
-
-    save(partial: Partial<CoreSettings>): CoreSettings {
-        const next = this.normalize({ ...this.state(), ...partial });
-        this.state.set(next);
-        writeJsonStorage(STORAGE_KEY, next);
-        return next;
-    }
-
-    reset(): CoreSettings {
-        const defaults = { ...DEFAULT_CORE_SETTINGS };
-        this.state.set(defaults);
-        writeJsonStorage(STORAGE_KEY, defaults);
-        return defaults;
-    }
-
-    private readNormalized(): CoreSettings {
-        return this.normalize(readJsonStorage(STORAGE_KEY, DEFAULT_CORE_SETTINGS));
-    }
-
-    private normalize(value: Partial<CoreSettings> | null | undefined): CoreSettings {
-        return {
-            systemEmail: value?.systemEmail?.trim() || DEFAULT_CORE_SETTINGS.systemEmail,
-            supportEmail: value?.supportEmail?.trim() || DEFAULT_CORE_SETTINGS.supportEmail,
-            currentAcademicYearId: value?.currentAcademicYearId ?? null
-        };
-    }
 }

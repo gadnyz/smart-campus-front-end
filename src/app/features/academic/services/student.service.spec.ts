@@ -79,4 +79,37 @@ describe('StudentService', () => {
         request.flush({ ...student, nationality: 'Zambienne' });
         expect(result?.nationality).toBe('Zambienne');
     });
+
+    it('should complete the detail with the enrollment of the listing and the year label', () => {
+        let result: Student | undefined;
+        service.getDetail('st-1').subscribe((value) => (result = value));
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/v1/students/st-1`).flush({ id: 'st-1', matricule: 'FSI/2027/0002', last_name: 'KABONGO' });
+        const listing = httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/students`);
+        expect(listing.request.params.get('search')).toBe('FSI/2027/0002');
+        listing.flush({
+            content: [
+                { id: 'other', faculty_name: 'Autre' },
+                { id: 'st-1', faculty_id: 'fac-1', faculty_name: 'FSI', program_id: 'p-1', program_name: 'Tronc commun', program_level_id: 'pl-1', level_name: 'Licence 1', academic_year_id: 'y-1' }
+            ],
+            page: 0, size: 50, total_elements: 2, total_pages: 1
+        });
+        httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/academic-years`).flush({ content: [{ id: 'y-1', label: '2026-2027' }] });
+
+        expect(result).toEqual(jasmine.objectContaining({
+            faculty_name: 'FSI', program_name: 'Tronc commun', level_id: 'pl-1', level_name: 'Licence 1', academic_year_label: '2026-2027'
+        }));
+    });
+
+    it('should keep the detail as is when the student is not in the listing', () => {
+        let result: Student | undefined;
+        service.getDetail('st-1').subscribe((value) => (result = value));
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/v1/students/st-1`).flush({ id: 'st-1', matricule: 'X' });
+        httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/students`).flush({ content: [], page: 0, size: 50, total_elements: 0, total_pages: 0 });
+        httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/academic-years`).flush({ content: [] });
+
+        expect(result?.id).toBe('st-1');
+        expect(result?.faculty_name).toBeUndefined();
+    });
 });

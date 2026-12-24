@@ -22,6 +22,19 @@ export interface RegisterRequest {
     faculty_id?: string | null;
 }
 
+/**
+ * Le corps de `POST /auth/register`, construit au même endroit pour le formulaire de création et
+ * l'import : textes sans espaces autour, `profiles` en identifiants, faculté absente = `null`.
+ */
+export function toRegisterRequest(source: { username: string; email: string; profiles: readonly string[]; faculty_id?: string | null }): RegisterRequest {
+    return {
+        username: source.username.trim(),
+        email: source.email.trim(),
+        profiles: [...source.profiles],
+        faculty_id: source.faculty_id || null
+    };
+}
+
 export interface RegisterResponse {
     id: string;
     username: string;

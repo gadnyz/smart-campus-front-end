@@ -1,29 +1,37 @@
-import { CommonModule } from '@angular/common';
-import { apiErrorMessage } from '@/app/shared/http/api-error';
-import { writeAuthorities } from '@/app/core/permissions/permission-scope';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { Table, TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
+import { Observable, firstValueFrom, map, of, switchMap } from 'rxjs';
+import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
+import { writeAuthorities } from '@/app/core/permissions/permission-scope';
 import { PermissionService } from '@/app/core/permissions/permission.service';
+import { BulkAction, BulkActions, allowedBulkActions, bulkFailureReason, bulkNames, runBulk } from '@/app/shared/data-table/bulk-actions/bulk-actions';
+import { ColumnDef } from '@/app/shared/data-table/column.model';
+import { DataFilter } from '@/app/shared/data-table/data-filter/data-filter';
+import { listState } from '@/app/shared/data-table/list-state';
+import { resetPageOnChange } from '@/app/shared/data-table/reset-page';
+import { TableToolbar } from '@/app/shared/data-table/table-toolbar/table-toolbar';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
+import { ImportConfig } from '@/app/shared/import/import.model';
+import { referenceParse } from '@/app/shared/import/reference-parse';
+import { DetailNavigationService } from '@/app/shared/navigation/detail-navigation.service';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
-import { CourseUnit, CourseUnitDetail, KnowledgeSkillsBloc, UE_BLOC_OPTIONS, blocLabel } from '../../models/course-unit.model';
-import { Observable, map, of, switchMap } from 'rxjs';
+import { copyCode } from '@/app/shared/utils/copy-code';
+import { CourseUnit, CourseUnitDetail, CreateCourseUnitRequest, KnowledgeSkillsBloc, UE_BLOC_OPTIONS, blocLabel } from '../../models/course-unit.model';
 import { Faculty } from '../../models/faculty.model';
 import { Program } from '../../models/program.model';
 import { CourseUnitService } from '../../services/course-unit.service';
 import { FacultyService } from '../../services/faculty.service';
 import { ProgramService } from '../../services/program.service';
-import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
 import { levelLabel } from '../../utils/promotion-label';
 
 /**
@@ -41,26 +49,59 @@ export interface CourseUnitRow {
     credits: number | null;
 }
 
+const CODE_COLUMN: ColumnDef<CourseUnitRow> = { key: 'code', label: 'Code', type: 'text', value: (row) => row.code, searchable: true, hideable: false };
+
+/** Colonnes du catalogue d'une faculté (aucun niveau choisi). */
+export const COURSE_UNIT_CATALOGUE_COLUMNS: ColumnDef<CourseUnitRow>[] = [
+    CODE_COLUMN,
+    { key: 'promotions', label: 'Promotions', type: 'text', value: (row) => row.promotions, format: (row) => row.promotions || 'Aucune promotion', searchable: true, exportWidth: 3 }
+];
+
+/** Colonnes du curriculum d'une promotion (un niveau choisi). */
+export const COURSE_UNIT_PROMOTION_COLUMNS: ColumnDef<CourseUnitRow>[] = [
+    CODE_COLUMN,
+    { key: 'bloc', label: 'Bloc', type: 'enum', value: (row) => row.bloc, options: UE_BLOC_OPTIONS.map((option) => ({ label: option.label, value: option.value })) },
+    { key: 'courseCount', label: 'Cours', type: 'number', value: (row) => row.courseCount },
+    { key: 'credits', label: 'Crédits', type: 'number', value: (row) => row.credits }
+];
+
+/** Colonnes du modèle d'import ; la faculté est absente pour un compte limité à la sienne. */
+export function courseUnitImportColumns(faculties: readonly Faculty[], withFaculty: boolean): ColumnDef<CourseUnitRow>[] {
+    return [
+        { ...CODE_COLUMN, import: { required: true, example: 'UE-INFO-01' } },
+        ...(withFaculty
+            ? [
+                  {
+                      key: 'faculty_id',
+                      label: 'Faculté',
+                      type: 'text',
+                      value: () => null,
+                      import: { required: true, example: faculties[0]?.code ?? 'FSI', parse: referenceParse('Faculté', faculties) }
+                  } as ColumnDef<CourseUnitRow>
+              ]
+            : [])
+    ];
+}
+
+/** Le corps de `POST /course-units`, construit au même endroit pour le formulaire, l'import et la duplication. */
+export function toCourseUnitPayload(source: { code: string; faculty_id: string }): CreateCourseUnitRequest {
+    return { code: source.code.trim(), faculty_id: source.faculty_id };
+}
+
+/**
+ * Les UE d'une faculté (catalogue) ou d'une promotion (curriculum, dès qu'un niveau est choisi),
+ * filtrées dans le navigateur. Chaque mode a ses colonnes et son propre état de recherche. Un clic
+ * sur la ligne ouvre la fiche. La liste crée (dialogue ou import Excel), duplique directement
+ * (code suivi de « -COPIE ») et supprime par lot les UE cochées.
+ */
 @Component({
     selector: 'app-course-unit-list',
     standalone: true,
-    imports: [
-        CommonModule,
-        FormsModule,
-        ReactiveFormsModule,
-        TableModule,
-        ButtonModule,
-        ToastModule,
-        DialogModule,
-        InputTextModule,
-        SelectModule,
-        IconFieldModule,
-        InputIconModule,
-        ContentSubtopbar
-    ],
+    imports: [FormsModule, ReactiveFormsModule, TableModule, ButtonModule, ToastModule, ConfirmDialogModule, DialogModule, InputTextModule, SelectModule, ContentSubtopbar, BulkActions, DataFilter, TableToolbar],
     templateUrl: './course-unit-list.html',
     styleUrl: './course-unit-list.scss',
-    providers: [MessageService]
+    providers: [MessageService, ConfirmationService],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CourseUnitListPage implements OnInit {
     private readonly courseUnitService = inject(CourseUnitService);
@@ -68,9 +109,12 @@ export class CourseUnitListPage implements OnInit {
     private readonly programService = inject(ProgramService);
     private readonly router = inject(Router);
     private readonly messageService = inject(MessageService);
+    private readonly confirmationService = inject(ConfirmationService);
     private readonly permissionService = inject(PermissionService);
+    private readonly detailNavigation = inject(DetailNavigationService);
     private readonly fb = inject(FormBuilder);
     private readonly facultyScope = inject(FacultyScopeService);
+    private readonly navigationScope = 'academic.course-units';
     readonly facultyLocked = computed(() => this.facultyScope.isScopedFor('academic:course-unit:read'));
 
     readonly units = signal<CourseUnitRow[]>([]);
@@ -89,33 +133,67 @@ export class CourseUnitListPage implements OnInit {
 
     readonly blocOptions = UE_BLOC_OPTIONS;
 
-    readonly canUpdate = computed(() =>
-        this.permissionService.canWrite('academic:course-unit:update')
-    );
-
-    readonly dialogTitle = computed(() => (this.editingId() ? 'Modifier l’UE' : 'Nouvelle UE'));
-
     /** Liste par promotion (bloc, cours, crédits) dès qu'un niveau est choisi ; sinon catalogue. */
     readonly promotionMode = computed(() => !!this.selectedProgramLevelId());
+
+    /** Un état par mode : changer de mode retrouve ses colonnes, sa recherche et ses filtres. */
+    readonly catalogueList = listState(COURSE_UNIT_CATALOGUE_COLUMNS, this.units);
+    readonly promotionList = listState(COURSE_UNIT_PROMOTION_COLUMNS, this.units);
+    readonly list = computed(() => (this.promotionMode() ? this.promotionList : this.catalogueList));
+    readonly storageKey = computed(() => (this.promotionMode() ? 'academic.course-units.promotion' : 'academic.course-units'));
+    private readonly table = viewChild(Table);
+
+    /** UE cochées ; vidé quand la recherche, les filtres, la faculté, le programme ou le niveau changent, et après chaque rechargement. */
+    readonly selected = signal<CourseUnitRow[]>([]);
+    readonly deleting = signal(false);
+    /** Identifiant de l'UE en cours de duplication : son bouton tourne, pas de double envoi. */
+    readonly duplicating = signal<string | null>(null);
+    /** Lignes imprimées et exportées : les cochées s'il y en a, dans l'ordre affiché (pas celui des clics). */
+    readonly printedRows = computed(() => {
+        const rows = this.list().rows();
+        const ids = new Set(this.selected().map((unit) => unit.id));
+        return ids.size ? rows.filter((unit) => ids.has(unit.id)) : rows;
+    });
+    readonly printSelection = computed(() => (this.selected().length ? { count: this.printedRows().length, total: this.list().rows().length } : null));
+
+    readonly canCreate = computed(() => this.permissionService.canWrite('academic:course-unit:create'));
+    readonly canUpdate = computed(() => this.permissionService.canWrite('academic:course-unit:update'));
+
+    readonly bulkActions = computed<BulkAction[]>(() =>
+        allowedBulkActions(this.permissionService, [
+            { label: 'Supprimer', icon: 'pi pi-trash', severity: 'danger', permissions: writeAuthorities('academic:course-unit:delete'), mode: 'any', command: () => this.confirmDeleteSelected() }
+        ])
+    );
+
+    /** Import Excel, pour qui peut créer des UE : une ligne = une UE au catalogue d'une faculté. */
+    readonly importConfig = computed<ImportConfig<CourseUnitRow> | null>(() => {
+        if (!this.canCreate()) {
+            return null;
+        }
+        const locked = this.scopedFacultyId();
+        return {
+            title: 'Importer des UE',
+            templateName: 'ue',
+            columns: courseUnitImportColumns(this.faculties(), !locked),
+            save: (record) =>
+                firstValueFrom(
+                    this.courseUnitService.create(
+                        toCourseUnitPayload({ code: String(record['code']), faculty_id: (locked ?? record['faculty_id']) as string })
+                    )
+                )
+        };
+    });
+
+    readonly dialogTitle = computed(() => (this.editingId() ? 'Modifier l’UE' : 'Nouvelle UE'));
 
     readonly emptyMessage = computed(() => (this.selectedFacultyId() ? 'Aucune UE.' : 'Choisissez une faculté.'));
 
     /** En modification, le bloc ne se change que pour la promotion affichée. */
     readonly editingInPromotion = computed(() => !!this.editingId() && this.promotionMode());
 
-    readonly facultyOptions = computed(() =>
-        this.faculties().map((faculty) => ({
-            label: `${faculty.name}`,
-            value: faculty.id
-        }))
-    );
+    readonly facultyOptions = computed(() => this.faculties().map((faculty) => ({ label: faculty.name, value: faculty.id })));
 
-    readonly programOptions = computed(() =>
-        this.programs().map((program) => ({
-            label: `${program.name}`,
-            value: program.id
-        }))
-    );
+    readonly programOptions = computed(() => this.programs().map((program) => ({ label: program.name, value: program.id })));
 
     readonly programLevelOptions = computed(() => this.toLevelOptions(this.selectedProgramId()));
 
@@ -141,6 +219,31 @@ export class CourseUnitListPage implements OnInit {
         }
     ]);
 
+    constructor() {
+        resetPageOnChange(this.catalogueList.query, this.table);
+        resetPageOnChange(this.promotionList.query, this.table);
+        // Fiche précédente / suivante : dans l'ordre affiché, recherche et filtres compris.
+        effect(() => {
+            const rows = this.list().rows();
+            untracked(() =>
+                this.detailNavigation.setContext({
+                    scope: this.navigationScope,
+                    listRoute: ['/academic/course-units'],
+                    page: 0,
+                    size: rows.length,
+                    totalElements: rows.length,
+                    totalPages: 1,
+                    items: rows.map((unit) => ({ id: unit.id, label: unit.code }))
+                })
+            );
+        });
+        // Une ligne cochée ne doit jamais être cachée par un filtre.
+        effect(() => {
+            this.list().query();
+            untracked(() => this.selected.set([]));
+        });
+    }
+
     ngOnInit(): void {
         const locked = this.facultyScope.scopedIdFor('academic:course-unit:read');
         if (locked) {
@@ -156,8 +259,7 @@ export class CourseUnitListPage implements OnInit {
         }
 
         this.facultyService.getAll().subscribe({
-            next: (faculties) =>
-                this.faculties.set([...faculties].sort((a, b) => a.name.localeCompare(b.name)))
+            next: (faculties) => this.faculties.set([...faculties].sort((a, b) => a.name.localeCompare(b.name, 'fr')))
         });
         const working = this.facultyScope.workingFacultyId();
         if (working) {
@@ -171,10 +273,6 @@ export class CourseUnitListPage implements OnInit {
         this.form.controls.knowledge_skills_bloc.updateValueAndValidity({ emitEvent: false });
     }
 
-    onGlobalFilter(table: Table, event: Event): void {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
-    }
-
     onFacultyFilterChange(facultyId: string | null): void {
         if (!this.facultyLocked()) {
             this.facultyScope.rememberFaculty(facultyId);
@@ -183,6 +281,7 @@ export class CourseUnitListPage implements OnInit {
         this.selectedProgramId.set(null);
         this.selectedProgramLevelId.set(null);
         this.units.set([]);
+        this.selected.set([]);
         this.loadPrograms(facultyId, () => this.load());
     }
 
@@ -206,10 +305,7 @@ export class CourseUnitListPage implements OnInit {
         this.editingId.set(null);
         this.editingBloc = null;
         this.enableFaculty();
-        this.form.reset(
-            { faculty_id: this.scopedFacultyId() ?? this.selectedFacultyId(), code: '', knowledge_skills_bloc: null },
-            { emitEvent: false }
-        );
+        this.form.reset({ faculty_id: this.scopedFacultyId() ?? this.selectedFacultyId(), code: '', knowledge_skills_bloc: null }, { emitEvent: false });
         this.syncBlocValidator();
         this.dialogVisible.set(true);
     }
@@ -217,10 +313,7 @@ export class CourseUnitListPage implements OnInit {
     openEditDialog(unit: CourseUnitRow): void {
         this.editingId.set(unit.id);
         this.editingBloc = unit.bloc;
-        this.form.reset(
-            { faculty_id: this.selectedFacultyId(), code: unit.code, knowledge_skills_bloc: unit.bloc },
-            { emitEvent: false }
-        );
+        this.form.reset({ faculty_id: this.selectedFacultyId(), code: unit.code, knowledge_skills_bloc: unit.bloc }, { emitEvent: false });
         this.syncBlocValidator();
         // La faculté d'une UE ne change pas (`PUT /course-units/{id}` ne prend que le code).
         this.form.controls.faculty_id.disable({ emitEvent: false });
@@ -233,6 +326,11 @@ export class CourseUnitListPage implements OnInit {
         this.enableFaculty();
     }
 
+    isInvalid(controlName: 'faculty_id' | 'code' | 'knowledge_skills_bloc'): boolean {
+        const control = this.form.controls[controlName];
+        return control.invalid && (control.dirty || control.touched);
+    }
+
     submit(): void {
         if (this.form.invalid) {
             this.form.markAllAsTouched();
@@ -243,7 +341,6 @@ export class CourseUnitListPage implements OnInit {
         const code = raw.code.trim();
         const bloc = raw.knowledge_skills_bloc;
         const programLevelId = this.selectedProgramLevelId();
-        const facultyId = raw.faculty_id as string;
         const editingId = this.editingId();
         this.saving.set(true);
 
@@ -255,7 +352,7 @@ export class CourseUnitListPage implements OnInit {
                           : this.courseUnitService.changeBloc(editingId, programLevelId, bloc).pipe(map(() => unit.code))
                   )
               )
-            : this.courseUnitService.create({ code, faculty_id: facultyId }).pipe(map((unit) => unit.code));
+            : this.courseUnitService.create(toCourseUnitPayload({ code, faculty_id: raw.faculty_id as string })).pipe(map((unit) => unit.code));
 
         request$.subscribe({
             next: (savedCode) => {
@@ -268,9 +365,72 @@ export class CourseUnitListPage implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.saving.set(false);
-                this.showError(apiErrorMessage(error, 'Impossible d’enregistrer l’UE.'));
+                this.showError(apiErrorMessage(error, error.status === 409 ? `Une UE porte déjà le code ${code}.` : 'Impossible d’enregistrer l’UE.'));
             }
         });
+    }
+
+    /**
+     * Copie directe, sans fenêtre : même faculté, code suivi de « -COPIE » (« -COPIE2 »… s'il est
+     * pris). Les inscriptions en promotion et les cours rattachés ne sont pas copiés.
+     */
+    duplicate(unit: CourseUnitRow): void {
+        const facultyId = this.scopedFacultyId() ?? this.selectedFacultyId();
+        if (this.duplicating() || !facultyId) {
+            return;
+        }
+        const code = copyCode(unit.code, this.units().map((item) => item.code));
+        this.duplicating.set(unit.id);
+        this.courseUnitService.create(toCourseUnitPayload({ code, faculty_id: facultyId })).subscribe({
+            next: (copy) => {
+                this.duplicating.set(null);
+                this.load();
+                this.showSuccess(`${unit.code} dupliquée : ${copy.code}.`);
+            },
+            error: (error: HttpErrorResponse) => {
+                this.duplicating.set(null);
+                this.showError(apiErrorMessage(error, error.status === 409 ? `Une UE porte déjà le code ${code}.` : 'Impossible de dupliquer l’UE.'));
+            }
+        });
+    }
+
+    confirmDeleteSelected(): void {
+        const rows = this.selected();
+        if (!rows.length || this.deleting()) {
+            return;
+        }
+        const count = rows.length;
+        this.confirmationService.confirm({
+            header: count > 1 ? `Supprimer ${count} UE` : 'Supprimer une UE',
+            message: `Supprimer ${count > 1 ? `${count} UE` : 'l’UE'} : ${bulkNames(rows.map((row) => row.code))} ? Elles sont retirées du catalogue et de toutes les promotions.`,
+            icon: 'pi pi-exclamation-triangle',
+            acceptLabel: 'Supprimer',
+            rejectLabel: 'Annuler',
+            acceptButtonStyleClass: 'p-button-danger',
+            rejectButtonStyleClass: 'p-button-text',
+            accept: () => void this.deleteSelected(rows)
+        });
+    }
+
+    private async deleteSelected(rows: CourseUnitRow[]): Promise<void> {
+        this.deleting.set(true);
+        const outcome = await runBulk(rows, (row) => firstValueFrom(this.courseUnitService.delete(row.id)));
+        this.deleting.set(false);
+        const done = outcome.succeeded.length;
+        const deleted = `${done} supprimée${done > 1 ? 's' : ''}`;
+        if (!outcome.failed.length) {
+            this.messageService.add({ severity: 'success', summary: 'Suppression', detail: deleted, life: 4000 });
+        } else {
+            const failures = outcome.failed.length;
+            const reason = bulkFailureReason(outcome.failed[0].error, 'Cette UE est encore utilisée.', 'Impossible de supprimer l’UE.');
+            this.messageService.add({
+                severity: done ? 'warn' : 'error',
+                summary: 'Suppression',
+                detail: `${deleted}, ${failures} échec${failures > 1 ? 's' : ''} (${outcome.failed[0].row.code} : ${reason})`,
+                life: 8000
+            });
+        }
+        this.load();
     }
 
     private enableFaculty(): void {
@@ -285,11 +445,7 @@ export class CourseUnitListPage implements OnInit {
 
     private toLevelOptions(programId: string | null): { label: string; value: string }[] {
         const program = this.programs().find((item) => item.id === programId);
-
-        return (program?.levels ?? []).map((item) => ({
-            label: levelLabel(item.level),
-            value: item.id
-        }));
+        return (program?.levels ?? []).map((item) => ({ label: levelLabel(item.level), value: item.id }));
     }
 
     private loadPrograms(facultyId: string | null, then?: () => void): void {
@@ -339,9 +495,11 @@ export class CourseUnitListPage implements OnInit {
         };
     }
 
-    private load(): void {
+    /** Actualiser : recharge le catalogue de la faculté, ou le curriculum de la promotion choisie. */
+    load(): void {
         const programLevelId = this.selectedProgramLevelId();
         const facultyId = this.selectedFacultyId();
+        this.selected.set([]);
 
         if (!programLevelId && !facultyId) {
             this.units.set([]);
@@ -360,11 +518,13 @@ export class CourseUnitListPage implements OnInit {
         this.loading.set(true);
         rows$.subscribe({
             next: (units) => {
-                this.units.set([...units].sort((a, b) => a.code.localeCompare(b.code)));
+                this.units.set([...units].sort((a, b) => a.code.localeCompare(b.code, 'fr')));
+                this.selected.set([]);
                 this.loading.set(false);
             },
             error: (error: HttpErrorResponse) => {
                 this.units.set([]);
+                this.selected.set([]);
                 this.loading.set(false);
                 this.showError(apiErrorMessage(error, 'Impossible de charger les UE.'));
             }

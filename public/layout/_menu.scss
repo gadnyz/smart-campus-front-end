@@ -19,130 +19,164 @@
     padding: 0.75rem 1rem 1rem 1rem;
 }
 
+// Menu latéral, façon Trello : un accordéon par module (pastille, nom, chevron), ses liens dessous.
 .layout-menu {
-    margin: 0;
-    padding: 0;
-    list-style-type: none;
-
-    .layout-root-menuitem {
-        > .layout-menuitem-root-text {
-            font-size: 0.72rem;
-            text-transform: uppercase;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            color: var(--text-color-secondary);
-            margin: 1rem 0 0.5rem 0;
-        }
-
-        > a {
-            display: none;
-        }
-    }
-
-    a {
-        user-select: none;
-
-        &.active-menuitem {
-            > .layout-submenu-toggler {
-                transform: rotate(-180deg);
-            }
-        }
-    }
-
-    li.active-menuitem {
-        > a {
-            .layout-submenu-toggler {
-                transform: rotate(-180deg);
-            }
-        }
-    }
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
 
     ul {
         margin: 0;
         padding: 0;
         list-style-type: none;
+    }
 
-        a {
-            display: flex;
-            align-items: center;
-            position: relative;
-            outline: 0 none;
-            color: var(--text-color);
-            cursor: pointer;
-            padding: 0.65rem 0.85rem;
-            border-radius: var(--content-border-radius);
-            transition: box-shadow var(--element-transition-duration);
+    .layout-menu-divider {
+        border-top: 1px solid var(--surface-border);
+        margin: 0.75rem 0.25rem;
+    }
 
-            .layout-menuitem-icon {
-                margin-right: 0.5rem;
-            }
+    .layout-menu-modules {
+        margin-top: 0.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+    }
 
-            .layout-menuitem-text {
-                font-size: 0.92rem;
-            }
+    .layout-menu-module-header {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        width: 100%;
+        padding: 0.5rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: transparent;
+        color: var(--text-color);
+        font: inherit;
+        font-size: 0.95rem;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color var(--element-transition-duration);
 
-            .layout-submenu-toggler {
-                font-size: 75%;
-                margin-left: auto;
-                transition: transform var(--element-transition-duration);
-            }
-
-            &.active-route {
-                font-weight: 700;
-                color: var(--primary-color);
-                background-color: var(--surface-hover);
-            }
-
-            &:hover {
-                background-color: var(--surface-hover);
-            }
-
-            &:focus {
-                @include focused-inset();
-            }
+        &:hover {
+            background-color: var(--surface-hover);
         }
 
-        ul {
-            overflow: hidden;
-            border-radius: var(--content-border-radius);
+        &:focus-visible {
+            @include focused-inset();
+        }
+    }
 
-            li {
-                a {
-                    margin-left: 0.75rem;
-                }
+    .layout-menu-module-label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 
-                li {
-                    a {
-                        margin-left: 1.75rem;
-                        padding-top: 0.55rem;
-                        padding-bottom: 0.55rem;
+    .layout-menu-chevron {
+        font-size: 0.75rem;
+        color: var(--text-color-secondary);
+    }
 
-                        .layout-menuitem-text {
-                            font-size: 0.88rem;
-                        }
-                    }
-                }
+    .layout-menu-tile {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: 0.375rem;
+        color: #fff;
+        font-size: 0.875rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--tile-from), var(--tile-to));
+
+        &[data-tone='blue'] { --tile-from: var(--p-blue-400, #60a5fa); --tile-to: var(--p-blue-600, #2563eb); }
+        &[data-tone='teal'] { --tile-from: var(--p-teal-400, #2dd4bf); --tile-to: var(--p-teal-600, #0d9488); }
+        &[data-tone='orange'] { --tile-from: var(--p-orange-400, #fb923c); --tile-to: var(--p-orange-600, #ea580c); }
+        &[data-tone='purple'] { --tile-from: var(--p-purple-400, #c084fc); --tile-to: var(--p-purple-600, #9333ea); }
+        &[data-tone='pink'] { --tile-from: var(--p-pink-400, #f472b6); --tile-to: var(--p-pink-600, #db2777); }
+        &[data-tone='green'] { --tile-from: var(--p-green-400, #4ade80); --tile-to: var(--p-green-600, #16a34a); }
+    }
+
+    .layout-menu-links {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+        padding: 0.125rem 0 0.375rem;
+        animation: layout-menu-expand 160ms ease-out;
+
+        .layout-menu-link {
+            // Aligné sur le nom du module, après la pastille.
+            padding-left: 2.875rem;
+        }
+    }
+
+    .layout-menu-link {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        padding: 0.5rem;
+        border-radius: 0.5rem;
+        color: var(--text-color);
+        font-size: 0.9rem;
+        cursor: pointer;
+        outline: 0 none;
+        transition: background-color var(--element-transition-duration);
+
+        .layout-menuitem-icon {
+            width: 1rem;
+            font-size: 0.95rem;
+            color: var(--text-color-secondary);
+        }
+
+        &:hover {
+            background-color: var(--surface-hover);
+        }
+
+        &:focus-visible {
+            @include focused-inset();
+        }
+
+        &.active-route {
+            font-weight: 600;
+            color: var(--primary-color);
+            background-color: var(--surface-hover);
+
+            .layout-menuitem-icon {
+                color: var(--primary-color);
             }
+        }
+    }
+
+    .layout-menu-link--top {
+        font-size: 0.95rem;
+        font-weight: 500;
+
+        .layout-menuitem-icon {
+            width: 1.75rem;
+            text-align: center;
         }
     }
 }
 
-.layout-submenu-enter-from,
-.layout-submenu-leave-to {
-    max-height: 0;
+@keyframes layout-menu-expand {
+    from {
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
 }
 
-.layout-submenu-enter-to,
-.layout-submenu-leave-from {
-    max-height: 1000px;
-}
-
-.layout-submenu-leave-active {
-    overflow: hidden;
-    transition: max-height 0.45s cubic-bezier(0, 1, 0, 1);
-}
-
-.layout-submenu-enter-active {
-    overflow: hidden;
-    transition: max-height 1s ease-in-out;
+@media (prefers-reduced-motion: reduce) {
+    .layout-menu .layout-menu-links {
+        animation: none;
+    }
 }

@@ -96,8 +96,8 @@ describe('LibraryExportService', () => {
             title: 'Liste des étudiants',
             subtitle: 'Faculté des Sciences Informatiques',
             filters: ['Promotion : L1 Génie Logiciel', 'Tri : Nom (A → Z)'],
-            columns: [{ label: 'Matricule' }, { label: 'Nom' }, { label: 'Promotion' }],
-            rows: [['FSI/2027/0001', 'Kalala Fiston', 'L1 Génie Logiciel']],
+            columns: [{ label: 'N°', role: 'number' }, { label: 'Matricule' }, { label: 'Nom' }, { label: 'Promotion' }],
+            rows: [['1', 'FSI/2027/0001', 'Kalala Fiston', 'L1 Génie Logiciel']],
             fileName: 'liste-des-etudiants'
         };
 
@@ -110,6 +110,12 @@ describe('LibraryExportService', () => {
             const text = JSON.stringify(definition.content);
             expect(text).toContain('Kalala Fiston');
             expect(text).toContain('Promotion : L1 Génie Logiciel');
+            expect(JSON.stringify(definition.content)).toContain('"widths":["auto","*","*","*"]');
+        });
+
+        it('should stay in portrait with five data columns plus « N° »', async () => {
+            await service.downloadPdf({ ...table, columns: [table.columns[0], ...['A', 'B', 'C', 'D', 'E'].map((label) => ({ label }))], rows: [] });
+            expect(service.fakePdfMake.createPdf.calls.mostRecent().args[0].pageOrientation).toBe('portrait');
         });
 
         it('should save the list as a workbook', async () => {

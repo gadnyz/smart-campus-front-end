@@ -1,52 +1,36 @@
 import type { Workbook } from 'exceljs';
-import { TableExportDocument } from '../../export-document.model';
-import { PRINT_COLORS, argb } from '../export-style';
+import { TableExportColumn, TableExportDocument } from '../../export-document.model';
 import { ExcelBranding, sheetName } from './weekly-grid-excel';
 
-/** Lignes avant l'en-tête du tableau : titre, sous-titre, filtres, ligne vide. */
-const TITLE_ROWS = 4;
-
 /**
- * Liste en Excel : un onglet, le titre et les filtres en tête, puis un tableau avec filtre
- * automatique et en-tête figé, prêt à retravailler.
+ * Liste en Excel : un tableau brut, prêt à retravailler (tri, filtres, formules, réimport). La
+ * ligne 1 porte les libellés des colonnes (« N° » en premier), les données commencent en ligne 2.
+ * Ni titre, ni filtres, ni mention de la sélection (réservés au PDF : le contexte se lit dans le
+ * nom du fichier), ni mise en forme, ni volet figé, ni filtre automatique.
  */
 export function fillTableWorkbook(workbook: Workbook, document: TableExportDocument, branding: ExcelBranding): void {
     workbook.creator = branding.appName;
     workbook.created = new Date();
-    const sheet = workbook.addWorksheet(sheetName(document.title, new Set()), {
-        views: [{ state: 'frozen', ySplit: TITLE_ROWS + 1 }],
-        pageSetup: { paperSize: 9, orientation: document.columns.length > 5 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
-    });
+    const sheet = workbook.addWorksheet(sheetName(document.title, new Set()));
 
-    sheet.getCell(1, 1).value = document.title;
-    sheet.getCell(1, 1).font = { size: 14, bold: true, color: { argb: argb(PRINT_COLORS.header) } };
-    if (document.subtitle) {
-        sheet.getCell(2, 1).value = document.subtitle;
-        sheet.getCell(2, 1).font = { bold: true };
-    }
-    if (document.filters?.length) {
-        sheet.getCell(3, 1).value = document.filters.join(' · ');
-        sheet.getCell(3, 1).font = { italic: true, color: { argb: argb(PRINT_COLORS.muted) } };
-    }
+    sheet.addRow(document.columns.map((column) => column.label));
+    document.rows.forEach((values) => sheet.addRow(values.map((value, index) => cellValue(document.columns[index], value))));
 
-    const headerRow = sheet.getRow(TITLE_ROWS + 1);
-    document.columns.forEach((column, index) => {
-        const cell = headerRow.getCell(index + 1);
-        cell.value = column.label;
-        cell.font = { bold: true, color: { argb: argb(PRINT_COLORS.headerText) } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(PRINT_COLORS.header) } };
-    });
-    document.rows.forEach((values, rowIndex) => {
-        const row = sheet.getRow(TITLE_ROWS + 2 + rowIndex);
-        values.forEach((value, index) => (row.getCell(index + 1).value = value));
-    });
-
-    // Largeur selon le contenu, bornée pour rester lisible.
+    // Largeur selon le contenu, pour que tout se lise à l'ouverture (ce n'est pas un style de cellule).
     document.columns.forEach((column, index) => {
         const longest = Math.max(column.label.length, ...document.rows.map((row) => (row[index] ?? '').length));
-        sheet.getColumn(index + 1).width = Math.min(Math.max(longest + 2, 10), 50);
+        sheet.getColumn(index + 1).width = Math.min(Math.max(longest + 2, 5), 50);
     });
-    if (document.columns.length > 0) {
-        sheet.autoFilter = { from: { row: TITLE_ROWS + 1, column: 1 }, to: { row: TITLE_ROWS + 1 + document.rows.length, column: document.columns.length } };
+}
+
+/** Les colonnes numériques restent des nombres ; une valeur vide ou illisible reste du texte. */
+function cellValue(column: TableExportColumn | undefined, value: string): string | number | null {
+    if (value === '' || value === null || value === undefined) {
+        return null;
     }
+    if (column?.numeric) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : value;
+    }
+    return value;
 }

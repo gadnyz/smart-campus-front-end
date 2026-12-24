@@ -14,7 +14,7 @@ Menu **Académique › Professeurs**.
 
 ![Liste du corps enseignant ; noms, matricules et téléphones masqués](../assets/captures/professeurs/professeurs-liste.png)
 
-La liste **Corps enseignant par grade** regroupe les professeurs par grade. Elle affiche **Nom**, **Grade**, **E-mail**, **Faculté** et **Matricule**. La colonne **Téléphone** peut être ajoutée avec le bouton **Colonnes**.
+La liste de l'écran **Professeurs** regroupe les professeurs par grade. Elle affiche **Nom**, **Grade**, **E-mail**, **Faculté** et **Matricule**. La colonne **Téléphone** peut être ajoutée avec le bouton **Colonnes**.
 
 Le champ de recherche accepte un nom, un e-mail ou un matricule. **Toutes les facultés** restreint la liste à une faculté. La recherche, les filtres, l'impression et l'export Excel sont décrits dans [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes).
 
@@ -28,6 +28,20 @@ Le champ de recherche accepte un nom, un e-mail ou un matricule. **Toutes les fa
 4. Cliquez sur **Enregistrer**.
 
 **Résultat attendu :** le professeur apparaît dans la liste. Un compte de connexion est créé avec le profil **Professeur**, rattaché à la faculté choisie, et le professeur reçoit ses identifiants par e-mail.
+
+### Importer des professeurs
+
+**Profil concerné :** Administrateur.
+
+1. Dans la barre d'outils de la liste, cliquez sur **Importer**, puis téléchargez le modèle.
+2. Remplissez une ligne par professeur : **Nom**, **Prénom**, **Genre** (Masculin, Féminin ou Autre), **Grade**, **Faculté** et **E-mail** sont obligatoires ; **Postnom**, **Matricule**, **Téléphone** et **Nationalité** sont facultatifs. Le grade et la faculté s'écrivent par leur code (PO, FSI) ou leur nom. Un compte limité à sa faculté n'a pas de colonne **Faculté** : les professeurs y sont rattachés.
+3. Chargez le fichier, corrigez les lignes signalées, puis lancez l'import.
+
+**Résultat attendu :** un professeur est créé par ligne valide. Comme pour **Nouveau professeur**, chacun reçoit ses identifiants de connexion par e-mail.
+
+### Supprimer plusieurs professeurs
+
+Réservé aux personnes autorisées à supprimer des professeurs : cochez les professeurs, cliquez sur **Supprimer** dans la barre qui remplace le titre, vérifiez les noms dans la confirmation, puis confirmez. Le message indique le nombre de suppressions et, en cas d'échec, la raison du premier (par exemple un professeur encore utilisé).
 
 Les grades proposés se règlent dans **Paramètres › Académique › Grades professeurs** (voir [Configuration](configuration.md#grades-professeurs)).
 
