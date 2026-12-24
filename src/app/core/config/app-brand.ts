@@ -2,6 +2,8 @@ import { environment } from '@/environments/environment';
 
 export const appBrand = {
     appName: environment.appName,
+    version: environment.appVersion,
+    userGuideUrl: environment.userGuideUrl,
     university: environment.univesity,
     university_website: 'horizons.org',
     footerTagline: 'Oser – Innover – Persévérer',

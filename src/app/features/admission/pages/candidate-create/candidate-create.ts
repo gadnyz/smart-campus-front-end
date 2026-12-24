@@ -185,7 +185,6 @@ export class CandidateCreate implements OnInit {
     });
 
     ngOnInit(): void {
-        this.coreSettingsStore.load();
         this.admissionSettingsStore.load();
 
         const routePublicMode = this.route.snapshot.data['publicMode'];

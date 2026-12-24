@@ -17,6 +17,19 @@ import { UserDetail } from './user-detail';
 const READ = 'identity:user:read:all';
 const UPDATE = 'identity:user:update:all';
 const DELETE = 'identity:user:delete:all';
+const ROLE_READ = 'identity:role:read:all';
+const PRIVILEGE_READ = 'identity:privilege:read:all';
+
+const ROOM_READ = 'scheduling:room:read:all';
+const ROOM_CREATE = 'scheduling:room:create:all';
+const ROLES = [
+    { id: 'r-1', name: 'ROLE_STUDENT_SCHEDULING', created_at: null, updated_at: null, privileges: [ROOM_READ] },
+    { id: 'r-2', name: 'ROLE_ADMIN_SCHEDULING', created_at: null, updated_at: null, privileges: [ROOM_READ, ROOM_CREATE] }
+];
+const PRIVILEGES = [
+    { id: 'p-read', name: ROOM_READ, created_at: null, updated_at: null },
+    { id: 'p-create', name: ROOM_CREATE, created_at: null, updated_at: null }
+];
 
 describe('UserDetail', () => {
     let fixture: ComponentFixture<UserDetail>;
@@ -46,7 +59,9 @@ describe('UserDetail', () => {
     async function setup(options: { granted?: string[]; id?: string | null; me?: string; load?: () => ReturnType<UsersService['getUserById']> } = {}) {
         const granted = options.granted ?? [READ, UPDATE, DELETE];
         params = new BehaviorSubject(convertToParamMap(options.id === null ? {} : { id: options.id ?? 'u-1' }));
-        usersService = jasmine.createSpyObj<UsersService>('UsersService', ['getUserById', 'getProfiles', 'getAllUsers', 'updateUser', 'deleteUser', 'enableUser', 'disableUser']);
+        usersService = jasmine.createSpyObj<UsersService>('UsersService', ['getUserById', 'getProfiles', 'getAllUsers', 'updateUser', 'deleteUser', 'enableUser', 'disableUser', 'grantPrivilege', 'revokePrivilege']);
+        usersService.grantPrivilege.and.returnValue(of(undefined));
+        usersService.revokePrivilege.and.returnValue(of(undefined));
         usersService.getUserById.and.callFake(options.load ?? ((id: string) => of(everyone.find((item) => item.id === id) ?? user({ id }))));
         usersService.getProfiles.and.returnValue(of({ content: [], page: 0, size: 200, total_elements: 0, total_pages: 0 }));
         usersService.getAllUsers.and.returnValue(of(everyone));
@@ -56,7 +71,7 @@ describe('UserDetail', () => {
             providers: [
                 { provide: ActivatedRoute, useValue: { paramMap: params.asObservable() } },
                 { provide: UsersService, useValue: usersService },
-                { provide: IdentityManagementService, useValue: { getAllPrivileges: () => of([]) } },
+                { provide: IdentityManagementService, useValue: { getAllPrivileges: () => of(PRIVILEGES), getAllRoles: () => of(ROLES) } },
                 { provide: AcademicCatalogService, useValue: { getFaculties: () => of([]) } },
                 { provide: AuthService, useValue: { currentUser: signal({ id: options.me ?? 'me' }) } },
                 {
@@ -118,6 +133,63 @@ describe('UserDetail', () => {
         it('should show a skeleton while loading', async () => {
             await setup({ load: () => NEVER });
             expect((fixture.nativeElement as HTMLElement).querySelector('p-skeleton')).not.toBeNull();
+        });
+    });
+
+    describe('en-tête', () => {
+        const header = (): HTMLElement => (fixture.nativeElement as HTMLElement).querySelector('.user-header') as HTMLElement;
+
+        it("should show the username's initial when there is no photo", async () => {
+            await setup();
+            expect(header().querySelector('.user-header__avatar img')).toBeNull();
+            expect(header().querySelector('.user-header__avatar')?.textContent?.trim()).toBe('A');
+        });
+
+        it("should show the user's photo when there is one", async () => {
+            await setup({ load: () => of(user({ avatar_url: 'https://cdn.unhorizon.org/a.png' })) });
+            expect(header().querySelector('.user-header__avatar img')?.getAttribute('src')).toBe('https://cdn.unhorizon.org/a.png');
+        });
+
+        it('should open the photo in a large view when it is clicked', async () => {
+            await setup({ load: () => of(user({ avatar_url: 'https://cdn.unhorizon.org/a.png' })) });
+            const button = header().querySelector('button.user-header__avatar') as HTMLButtonElement;
+            expect(button.getAttribute('aria-label')).toBe('Voir la photo de antoine.bagula en grand');
+            expect(component.photoVisible()).toBeFalse();
+
+            button.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.photoVisible()).toBeTrue();
+            expect(document.querySelector('.user-photo-dialog__image')?.getAttribute('src')).toBe('https://cdn.unhorizon.org/a.png');
+        });
+
+        it('should not make the initial clickable', async () => {
+            await setup();
+            expect(header().querySelector('button.user-header__avatar')).toBeNull();
+        });
+
+        it('should show the email and the faculty as plain text, without icons', async () => {
+            await setup({ load: () => of(user({ faculty_id: 'f-1' })) });
+            component.faculties.set([{ label: 'Faculté des Sciences Informatiques', value: 'f-1' }]);
+            fixture.detectChanges();
+            expect(header().querySelector('.user-header__info')?.textContent).toContain('antoine.bagula@unhorizon.org');
+            expect(header().querySelector('.user-header__faculty')?.textContent?.trim()).toBe('Faculté des Sciences Informatiques');
+            expect(header().querySelector('.user-header__info i, .user-header__info .pi')).toBeNull();
+        });
+
+        it('should say « Aucune faculté » without a faculty', async () => {
+            await setup();
+            expect(header().querySelector('.user-header__faculty')?.textContent?.trim()).toBe('Aucune faculté');
+        });
+
+        it('should show the form fields instead of the plain info while editing', async () => {
+            await setup();
+            expect(header().querySelector('#username')).toBeNull();
+            component.toggleEdit();
+            fixture.detectChanges();
+            expect(header().querySelector('#username')).not.toBeNull();
+            expect(header().querySelector('.user-header__faculty')).toBeNull();
         });
     });
 
@@ -189,6 +261,84 @@ describe('UserDetail', () => {
             component.form.patchValue({ username: '1x' });
             component.save();
             expect(usersService.updateUser).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("droits d'accès", () => {
+        const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+        it('should not show the creation, modification and last connection dates', async () => {
+            await setup();
+            expect(text()).not.toContain('Créé le');
+            expect(text()).not.toContain('Modifié le');
+            expect(text()).not.toContain('Dernière connexion');
+        });
+
+        it('should no longer list the authorities one by one', async () => {
+            await setup({ granted: [READ, UPDATE, ROLE_READ, PRIVILEGE_READ] });
+            expect(text()).not.toContain('Autorisations');
+            expect(text()).not.toContain('Accorder un privilège');
+        });
+
+        it('should hide the section without the right to read the roles', async () => {
+            await setup();
+            expect(text()).not.toContain("Droits d'accès");
+        });
+
+        it('should show the role of each module, deduced from the authorities', async () => {
+            await setup({ granted: [READ, ROLE_READ], load: () => of(user({ authorities: [ROOM_READ] })) });
+            const section = (fixture.nativeElement as HTMLElement).querySelector('.access-section');
+            expect(section?.textContent).toContain('Planification');
+            expect(section?.textContent).toContain('Étudiant');
+        });
+
+        it('should show « Aucun » for a module without its privileges', async () => {
+            await setup({ granted: [READ, ROLE_READ] });
+            expect((fixture.nativeElement as HTMLElement).querySelector('.access-row__value')?.textContent?.trim()).toBe('Aucun');
+        });
+
+        it('should apply a changed role on save: grant its privileges, revoke the other ones of the module', async () => {
+            await setup({ granted: [READ, UPDATE, ROLE_READ, PRIVILEGE_READ], load: () => of(user({ authorities: [ROOM_READ, ROOM_CREATE] })) });
+            usersService.updateUser.and.callFake(() => of(user({ authorities: [ROOM_READ, ROOM_CREATE] })));
+            action('Modifier').command!();
+            expect(component.accessDraft()['SCHEDULING']).toBe('ROLE_ADMIN_SCHEDULING');
+
+            component.setAccessDraft('SCHEDULING', 'ROLE_STUDENT_SCHEDULING');
+            component.save();
+            await fixture.whenStable();
+
+            expect(usersService.revokePrivilege).toHaveBeenCalledOnceWith('u-1', 'p-create');
+            expect(usersService.grantPrivilege).toHaveBeenCalledOnceWith('u-1', 'p-read');
+        });
+
+        it('should revoke every privilege of the module for « Aucun »', async () => {
+            await setup({ granted: [READ, UPDATE, ROLE_READ, PRIVILEGE_READ], load: () => of(user({ authorities: [ROOM_READ] })) });
+            usersService.updateUser.and.callFake(() => of(user({ authorities: [ROOM_READ] })));
+            action('Modifier').command!();
+            component.setAccessDraft('SCHEDULING', null);
+            component.save();
+            await fixture.whenStable();
+
+            expect(usersService.revokePrivilege.calls.allArgs()).toEqual([['u-1', 'p-create'], ['u-1', 'p-read']]);
+            expect(usersService.grantPrivilege).not.toHaveBeenCalled();
+        });
+
+        it('should change no right when the roles are left as they are', async () => {
+            await setup({ granted: [READ, UPDATE, ROLE_READ, PRIVILEGE_READ], load: () => of(user({ authorities: [ROOM_READ] })) });
+            usersService.updateUser.and.callFake(() => of(user({ authorities: [ROOM_READ] })));
+            action('Modifier').command!();
+            component.save();
+            await fixture.whenStable();
+
+            expect(usersService.grantPrivilege).not.toHaveBeenCalled();
+            expect(usersService.revokePrivilege).not.toHaveBeenCalled();
+        });
+
+        it('should offer the role choice only while editing, with the right to manage privileges', async () => {
+            await setup({ granted: [READ, UPDATE, ROLE_READ] });
+            action('Modifier').command!();
+            fixture.detectChanges();
+            expect((fixture.nativeElement as HTMLElement).querySelector('.access-section p-select')).toBeNull();
         });
     });
 

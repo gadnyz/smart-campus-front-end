@@ -12,6 +12,7 @@ export interface PagedResponse<T> {
     total_pages: number;
 }
 
+/** Un rôle de module (`ROLE_ADMIN_ACADEMIC`…) et les noms des privilèges qu'il donne. */
 export interface RoleResponse {
     id: string;
     name: string;
@@ -20,36 +21,10 @@ export interface RoleResponse {
     privileges: string[];
 }
 
-export interface CreateRoleRequest {
-    name: string;
-}
-
-export interface AddPrivilegesRequest {
-    privilege_ids: string[];
-}
-
-/** `POST /privileges` : une autorité `module:ressource:action[:portée]`. */
-export interface CreatePrivilegeRequest {
-    name: string;
-}
-
+/** Une autorité `module:ressource:action[:portée]`. */
 export interface PrivilegeResponse {
     id: string;
     name: string;
     created_at: string | null;
     updated_at: string | null;
-}
-
-export interface UserProfileResponse {
-    id: string;
-    name: string;
-    roles: string[];
-}
-
-export interface CreateProfileRequest {
-    name: string;
-}
-
-export interface AddRolesRequest {
-    role_ids: string[];
 }

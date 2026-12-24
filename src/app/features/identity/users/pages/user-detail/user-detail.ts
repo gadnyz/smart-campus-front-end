@@ -7,8 +7,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -23,11 +23,14 @@ import { AuthService } from '@/app/core/auth/services/auth.service';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { AcademicCatalogService } from '@/app/features/academic/academic.public-api';
 import { IdentityPermission } from '../../../permissions/permission.model';
-import { PrivilegeResponse } from '../../../models/identity-management.model';
+import { PrivilegeResponse, RoleResponse } from '../../../models/identity-management.model';
 import { IdentityManagementService } from '../../../services/identity-management.service';
 import { UpdateUserRequest, User, UserProfileResponse } from '../../models/user.model';
 import { ProfileLabelPipe, profileLabel } from '../../../models/profile-label';
 import { UsersService } from '../../services/user.service';
+import { ModuleAccess, buildModuleAccess, currentModuleRole, moduleAccessChange } from '../../utils/module-access';
+import { firstValueFrom } from 'rxjs';
+import { getUserInitial, resolveAvatarUrl } from '@/app/shared/utils/avatar-url';
 
 type ProfileOption = {
     label: string;
@@ -45,15 +48,16 @@ type ProfileOption = {
         ButtonModule,
         ToastModule,
         ConfirmDialogModule,
+        DialogModule,
         InputTextModule,
         SelectModule,
-        MultiSelectModule,
         ProgressBarModule,
         SkeletonModule,
         TagModule,
         ContentSubtopbar
     ],
     templateUrl: './user-detail.html',
+    styleUrl: './user-detail.scss',
     providers: [ConfirmationService, MessageService],
     changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -75,19 +79,18 @@ export class UserDetail implements OnInit {
     readonly user = signal<User | null>(null);
     readonly allProfiles = signal<UserProfileResponse[]>([]);
     readonly allPrivileges = signal<PrivilegeResponse[]>([]);
+    readonly allRoles = signal<RoleResponse[]>([]);
     readonly faculties = signal<{ label: string; value: string }[]>([]);
     readonly loading = signal(false);
-    readonly loadingPrivileges = signal(false);
     readonly saving = signal(false);
     readonly togglingStatus = signal(false);
     readonly assigningProfile = signal(false);
     readonly removingProfileName = signal<string | null>(null);
-    readonly grantingPrivilege = signal(false);
-    readonly revokingPrivilegeName = signal<string | null>(null);
     readonly editing = signal(false);
     readonly validationErrors = signal<Record<string, string>>({});
     readonly selectedProfileId = signal<string | null>(null);
-    readonly selectedPrivilegeIds = signal<string[]>([]);
+    /** Rôle choisi par module pendant la modification (`null` : aucun), appliqué à l'enregistrement. */
+    readonly accessDraft = signal<Record<string, string | null>>({});
     readonly navigationState = signal<DetailNavigationState | null>(null);
 
     readonly canUpdate = computed(() =>
@@ -101,17 +104,27 @@ export class UserDetail implements OnInit {
     /** Sa propre fiche : ni Supprimer ni Désactiver, pour ne pas se couper l'accès par erreur. */
     readonly isSelf = computed(() => !!this.user() && this.user()!.id === this.auth.currentUser()?.id);
 
-    /** Un enregistrement est en cours (fiche, statut, profils, privilèges) : barre de progression. */
-    readonly busy = computed(
-        () => this.saving() || this.togglingStatus() || this.assigningProfile() || !!this.removingProfileName() || this.grantingPrivilege() || !!this.revokingPrivilegeName()
-    );
+    /** Un enregistrement est en cours (fiche, droits, statut, profils) : barre de progression. */
+    readonly busy = computed(() => this.saving() || this.togglingStatus() || this.assigningProfile() || !!this.removingProfileName());
 
     readonly title = computed(() => this.user()?.username ?? 'Utilisateur');
 
-    /** Accorder un privilège exige aussi d'en lire la liste. */
-    readonly canManagePrivileges = computed(() =>
-        this.permissionService.hasAllPermissions([IdentityPermission.UserUpdateAll, IdentityPermission.PrivilegeReadAll])
+    /** Voir les droits par module exige de lire le catalogue des rôles. */
+    readonly canSeeAccess = computed(() => this.permissionService.hasAnyPermission([IdentityPermission.RoleReadAll]));
+
+    /** Les modifier exige aussi de lire les privilèges (pour leurs identifiants) et de modifier l'utilisateur. */
+    readonly canManageAccess = computed(() =>
+        this.permissionService.hasAllPermissions([IdentityPermission.UserUpdateAll, IdentityPermission.RoleReadAll, IdentityPermission.PrivilegeReadAll])
     );
+
+    /** Les modules et leurs rôles, du plus restreint au plus large. */
+    readonly modules = computed<ModuleAccess[]>(() => buildModuleAccess(this.allRoles()));
+
+    /** Photo de l'utilisateur ; à défaut, l'initiale de son nom sur fond de couleur. */
+    readonly avatarUrl = computed(() => resolveAvatarUrl(this.user()?.avatar_url));
+    /** Photo affichée en grand dans une fenêtre, au clic sur l'avatar. */
+    readonly photoVisible = signal(false);
+    readonly initial = computed(() => getUserInitial(this.user()?.username, this.user()?.email));
 
     readonly facultyName = computed(() => {
         const facultyId = this.user()?.faculty_id;
@@ -149,17 +162,6 @@ export class UserDetail implements OnInit {
             .map((profile) => ({
                 label: profileLabel(profile.name),
                 value: profile.id
-            }));
-    });
-
-    readonly grantablePrivileges = computed(() => {
-        const authorities = new Set(this.user()?.authorities ?? []);
-
-        return this.allPrivileges()
-            .filter((privilege) => !authorities.has(privilege.name))
-            .map((privilege) => ({
-                label: privilege.name,
-                value: privilege.id
             }));
     });
 
@@ -226,7 +228,10 @@ export class UserDetail implements OnInit {
         this.form.disable();
         this.loadProfiles();
         this.loadFaculties();
-        if (this.canManagePrivileges()) {
+        if (this.canSeeAccess()) {
+            this.loadRoles();
+        }
+        if (this.canManageAccess()) {
             this.loadPrivileges();
         }
 
@@ -256,35 +261,90 @@ export class UserDetail implements OnInit {
         });
     }
 
-    loadPrivileges(): void {
-        this.loadingPrivileges.set(true);
+    private loadRoles(): void {
+        this.identityService.getAllRoles().subscribe({
+            next: (roles) => this.allRoles.set(roles),
+            error: (error: HttpErrorResponse) => {
+                this.allRoles.set([]);
+                this.showError(apiErrorMessage(error, 'Impossible de charger les rôles.'));
+            }
+        });
+    }
 
+    private loadPrivileges(): void {
         this.identityService.getAllPrivileges().subscribe({
-            next: (privileges) => {
-                this.allPrivileges.set(privileges);
-                this.loadingPrivileges.set(false);
-            },
+            next: (privileges) => this.allPrivileges.set(privileges),
             error: (error: HttpErrorResponse) => {
                 this.allPrivileges.set([]);
-                this.loadingPrivileges.set(false);
-
-                if (error.status === 403) {
-                    this.showError(
-                        'Accès refusé : permission identity:privilege:read:all requise pour gérer les privilèges.'
-                    );
-                    return;
-                }
-
                 this.showError(apiErrorMessage(error, 'Impossible de charger les privilèges.'));
             }
         });
+    }
+
+    /** Le rôle de l'utilisateur dans le module, tel qu'il découle de ses droits. */
+    currentRoleLabel(module: ModuleAccess): string {
+        return currentModuleRole(module, this.user()?.authorities ?? [])?.label ?? 'Aucun';
+    }
+
+    roleOptions(module: ModuleAccess): { label: string; value: string | null }[] {
+        return [{ label: 'Aucun', value: null }, ...module.roles.map((role) => ({ label: role.label, value: role.name }))];
+    }
+
+    setAccessDraft(moduleKey: string, roleName: string | null): void {
+        this.accessDraft.update((draft) => ({ ...draft, [moduleKey]: roleName }));
+    }
+
+    private hasAccessChanges(): boolean {
+        const authorities = this.user()?.authorities ?? [];
+        const draft = this.accessDraft();
+        return this.modules().some((module) => (draft[module.key] ?? null) !== (currentModuleRole(module, authorities)?.name ?? null));
+    }
+
+    private resetAccessDraft(): void {
+        const authorities = this.user()?.authorities ?? [];
+        this.accessDraft.set(Object.fromEntries(this.modules().map((module) => [module.key, currentModuleRole(module, authorities)?.name ?? null])));
+    }
+
+    /**
+     * Applique les rôles changés : pour chaque module modifié, accorde les privilèges du rôle
+     * choisi et retire les autres du module. Les appels se suivent, sans s'arrêter au premier
+     * échec ; renvoie le nombre d'échecs.
+     */
+    private async applyAccessChanges(userId: string): Promise<number> {
+        const authorities = this.user()?.authorities ?? [];
+        const ids = this.privilegeNameToId();
+        const draft = this.accessDraft();
+        let failures = 0;
+
+        for (const module of this.modules()) {
+            const target = draft[module.key] ?? null;
+            if (target === (currentModuleRole(module, authorities)?.name ?? null)) {
+                continue;
+            }
+            const change = moduleAccessChange(module, target);
+            const calls = [
+                ...change.revoke.map((name) => ({ id: ids.get(name), run: (id: string) => this.usersService.revokePrivilege(userId, id) })),
+                ...change.grant.map((name) => ({ id: ids.get(name), run: (id: string) => this.usersService.grantPrivilege(userId, id) }))
+            ];
+            for (const call of calls) {
+                if (!call.id) {
+                    failures++;
+                    continue;
+                }
+                try {
+                    await firstValueFrom(call.run(call.id));
+                } catch {
+                    failures++;
+                }
+            }
+        }
+        return failures;
     }
 
     loadUser(userId: string): void {
         this.loading.set(true);
         this.validationErrors.set({});
         this.editing.set(false);
-        this.selectedPrivilegeIds.set([]);
         this.selectedProfileId.set(null);
 
         this.usersService.getUserById(userId).subscribe({
@@ -324,6 +384,7 @@ export class UserDetail implements OnInit {
             return;
         }
 
+        this.resetAccessDraft();
         this.editing.set(true);
         this.form.enable();
     }
@@ -343,12 +404,8 @@ export class UserDetail implements OnInit {
 
         this.usersService.updateUser(currentUser.id, payload).subscribe({
             next: (updatedUser) => {
-                this.setUser(updatedUser);
-                this.editing.set(false);
-                this.form.disable();
-                this.saving.set(false);
                 this.refreshNavigationLabel(updatedUser);
-                this.showSuccess('Utilisateur mis à jour avec succès.');
+                void this.finishSave(currentUser.id, updatedUser);
             },
             error: (error: HttpErrorResponse) => {
                 this.saving.set(false);
@@ -360,6 +417,28 @@ export class UserDetail implements OnInit {
                 this.showError(apiErrorMessage(error, 'Impossible de mettre à jour l\'utilisateur.'));
             }
         });
+    }
+
+    /** Après la fiche, les droits d'accès changés ; puis rechargement pour afficher les droits réels. */
+    private async finishSave(userId: string, updatedUser: User): Promise<void> {
+        let failures = 0;
+        if (this.canManageAccess() && this.hasAccessChanges()) {
+            failures = await this.applyAccessChanges(userId);
+            try {
+                updatedUser = await firstValueFrom(this.usersService.getUserById(userId));
+            } catch {
+                // On garde la fiche renvoyée par la modification.
+            }
+        }
+        this.setUser(updatedUser);
+        this.editing.set(false);
+        this.form.disable();
+        this.saving.set(false);
+        if (failures) {
+            this.showError(`Utilisateur enregistré, mais ${failures} changement(s) de droits n'ont pas pu être appliqués.`);
+        } else {
+            this.showSuccess('Utilisateur mis à jour avec succès.');
+        }
     }
 
     enableUser(): void {
@@ -449,62 +528,6 @@ export class UserDetail implements OnInit {
         });
     }
 
-    grantPrivileges(): void {
-        const currentUser = this.user();
-        const privilegeIds = this.selectedPrivilegeIds();
-
-        if (!currentUser || !privilegeIds.length || this.grantingPrivilege()) {
-            return;
-        }
-
-        this.grantingPrivilege.set(true);
-
-        const grantNext = (index: number): void => {
-            if (index >= privilegeIds.length) {
-                this.grantingPrivilege.set(false);
-                this.selectedPrivilegeIds.set([]);
-                this.showSuccess('Privilège(s) accordé(s).');
-                this.reloadUserAuthorities(currentUser.id);
-                return;
-            }
-
-            this.usersService.grantPrivilege(currentUser.id, privilegeIds[index]).subscribe({
-                next: () => grantNext(index + 1),
-                error: (error: HttpErrorResponse) => {
-                    this.grantingPrivilege.set(false);
-                    this.showError(apiErrorMessage(error, 'Impossible d\'accorder le privilège.'));
-                    this.reloadUserAuthorities(currentUser.id);
-                }
-            });
-        };
-
-        grantNext(0);
-    }
-
-    confirmRevokePrivilege(authority: string): void {
-        const privilegeId = this.privilegeNameToId().get(authority);
-
-        if (!privilegeId) {
-            this.showError('Impossible de révoquer : privilège introuvable dans le catalogue.');
-            return;
-        }
-
-        this.confirmationService.confirm({
-            message: `Révoquer le privilège ${authority} pour cet utilisateur ?`,
-            header: 'Confirmation',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Révoquer',
-            rejectLabel: 'Annuler',
-            acceptButtonStyleClass: 'p-button-danger',
-            rejectButtonStyleClass: 'p-button-text',
-            accept: () => this.revokePrivilege(authority, privilegeId)
-        });
-    }
-
-    privilegeIdFor(authority: string): string | undefined {
-        return this.privilegeNameToId().get(authority);
-    }
-
     confirmDelete(): void {
         const currentUser = this.user();
 
@@ -521,28 +544,6 @@ export class UserDetail implements OnInit {
             acceptButtonStyleClass: 'p-button-danger',
             rejectButtonStyleClass: 'p-button-text',
             accept: () => this.deleteUser(currentUser.id)
-        });
-    }
-
-    private revokePrivilege(authority: string, privilegeId: string): void {
-        const currentUser = this.user();
-
-        if (!currentUser || this.revokingPrivilegeName()) {
-            return;
-        }
-
-        this.revokingPrivilegeName.set(authority);
-
-        this.usersService.revokePrivilege(currentUser.id, privilegeId).subscribe({
-            next: () => {
-                this.revokingPrivilegeName.set(null);
-                this.showSuccess('Privilège révoqué.');
-                this.reloadUserAuthorities(currentUser.id);
-            },
-            error: (error: HttpErrorResponse) => {
-                this.revokingPrivilegeName.set(null);
-                this.showError(apiErrorMessage(error, 'Impossible de révoquer le privilège.'));
-            }
         });
     }
 

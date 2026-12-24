@@ -1,0 +1,25 @@
+/* Le bloc d'information, marqué d'un filet à gauche. */
+.about__body {
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 1px solid var(--surface-border);
+}
+
+.about__product {
+    margin: 0 0 1rem;
+    color: var(--text-color);
+}
+
+.about__copyright,
+.about__guide {
+    margin: 0;
+    color: var(--text-color-secondary);
+}
+
+.about__guide {
+    margin-top: 0.75rem;
+}
+
+.about a {
+    color: var(--primary-color);
+    text-decoration: underline;
+}
