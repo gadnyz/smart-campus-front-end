@@ -1,4 +1,6 @@
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
+import { writeAuthorities } from '@/app/core/permissions/permission-scope';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,11 +19,11 @@ import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { ToastModule } from 'primeng/toast';
 import { catchError, of, switchMap } from 'rxjs';
+import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { DetailNavigationService, DetailNavigationState } from '@/app/shared/navigation/detail-navigation.service';
-import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { ContentSubtopbar, SubtopbarAction, SubtopbarNavigation } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { resolveAvatarUrl } from '@/app/shared/utils/avatar-url';
-import { AcademicPermission } from '../../permissions/permission.model';
 import {
     STUDENT_GENDER_OPTIONS,
     STUDENT_MARITAL_STATUS_OPTIONS,
@@ -31,8 +33,10 @@ import {
     studentDisplayName
 } from '../../models/student.model';
 import { AcademicCatalogService } from '../../services/academic-catalog.service';
+import { FacultyService } from '../../services/faculty.service';
 import { StudentService } from '../../services/student.service';
 import { blankToNull, toApiDate, toDateValue } from '../../utils/academic-date';
+import { levelLabel } from '../../utils/promotion-label';
 
 @Component({
     selector: 'app-student-detail',
@@ -62,7 +66,9 @@ export class StudentDetailPage implements OnInit {
     private readonly router = inject(Router);
     private readonly studentService = inject(StudentService);
     private readonly catalog = inject(AcademicCatalogService);
+    private readonly facultyService = inject(FacultyService);
     private readonly permissionService = inject(PermissionService);
+    private readonly facultyScope = inject(FacultyScopeService);
     private readonly messageService = inject(MessageService);
     private readonly fb = inject(FormBuilder);
     private readonly destroyRef = inject(DestroyRef);
@@ -126,7 +132,7 @@ export class StudentDetailPage implements OnInit {
     });
 
     readonly canEdit = computed(() =>
-        this.permissionService.hasAnyPermission([AcademicPermission.StudentUpdateAll])
+        this.permissionService.canWrite('academic:student:update')
     );
 
     readonly canGoPrevious = computed(() => this.navigationState()?.hasPrevious ?? false);
@@ -135,8 +141,7 @@ export class StudentDetailPage implements OnInit {
     readonly title = computed(() => {
         const student = this.student();
         const name = student ? studentDisplayName(student) : 'Étudiant';
-        const position = this.navigationState()?.label;
-        return position ? `${name} (${position})` : name;
+        return name;
     });
 
     readonly displayName = computed(() => {
@@ -162,6 +167,8 @@ export class StudentDetailPage implements OnInit {
     readonly genderLabel = computed(() => formatStudentGender(this.student()?.gender));
     readonly maritalLabel = computed(() => formatStudentMaritalStatus(this.student()?.marital_status));
 
+    readonly facultyLocked = computed(() => this.facultyScope.isFacultyScoped());
+
     readonly facultyLabel = computed(() => {
         const student = this.student();
         return (
@@ -184,13 +191,27 @@ export class StudentDetailPage implements OnInit {
     readonly levelLabel = computed(() => {
         const student = this.student();
         return (
-            student?.level_code ||
-            student?.level_name ||
+            levelLabel({ code: student?.level_code, name: student?.level_name }) ||
             this.levels().find((item) => item.value === student?.level_id)?.label ||
             '—'
         );
     });
     readonly yearLabel = computed(() => this.student()?.academic_year_label || '—');
+
+    /** Précédent et Suivant dans la sous-barre, avec la position dans la liste. */
+    readonly navigation = computed<SubtopbarNavigation | null>(() => {
+        const state = this.navigationState();
+        if (!state) {
+            return null;
+        }
+        return {
+            position: state.label,
+            hasPrevious: !(!this.canGoPrevious() || this.loading()),
+            hasNext: !(!this.canGoNext() || this.loading()),
+            previous: () => this.goToPrevious(),
+            next: () => this.goToNext()
+        };
+    });
 
     readonly actions = computed<SubtopbarAction[]>(() => {
         if (this.editing()) {
@@ -203,6 +224,7 @@ export class StudentDetailPage implements OnInit {
                 },
                 {
                     label: 'Enregistrer',
+                    primary: true,
                     icon: 'pi pi-save',
                     loading: this.saving(),
                     disabled: this.saving(),
@@ -219,36 +241,33 @@ export class StudentDetailPage implements OnInit {
                 command: () => void this.router.navigate(['/academic/students'])
             },
             {
-                label: 'Précédent',
-                icon: 'pi pi-chevron-left',
-                severity: 'secondary',
-                disabled: !this.canGoPrevious() || this.loading(),
-                command: () => this.goToPrevious()
-            },
-            {
-                label: 'Suivant',
-                icon: 'pi pi-chevron-right',
-                severity: 'secondary',
-                disabled: !this.canGoNext() || this.loading(),
-                command: () => this.goToNext()
-            },
-            {
                 label: 'Modifier',
+                primary: true,
                 icon: 'pi pi-pencil',
                 command: () => this.startEdit(),
-                permissions: [AcademicPermission.StudentUpdateAll]
+                permissions: writeAuthorities('academic:student:update')
             }
         ];
     });
 
     ngOnInit(): void {
-        this.catalog.getFaculties().subscribe({
-            next: (faculties) =>
-                this.faculties.set(faculties.map((faculty) => ({ label: faculty.name, value: faculty.id })))
-        });
+        const locked = this.facultyScope.scopedId();
+        if (locked) {
+            this.facultyService.getById(locked).subscribe({
+                next: (faculty) =>
+                    this.faculties.set([{ label: faculty.name, value: faculty.id }]),
+                error: () => this.faculties.set([])
+            });
+            this.form.controls.faculty_id.disable({ emitEvent: false });
+        } else {
+            this.catalog.getFaculties().subscribe({
+                next: (faculties) =>
+                    this.faculties.set(faculties.map((faculty) => ({ label: faculty.name, value: faculty.id })))
+            });
+        }
         this.catalog.getLevels().subscribe({
             next: (levels) =>
-                this.levels.set(levels.map((level) => ({ label: `${level.code} — ${level.name}`, value: level.id })))
+                this.levels.set(levels.map((level) => ({ label: levelLabel(level), value: level.id })))
         });
 
         this.form.controls.faculty_id.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((facultyId) => {
@@ -290,6 +309,11 @@ export class StudentDetailPage implements OnInit {
 
         this.patchForm(student);
         this.loadPrograms(student.faculty_id ?? null);
+        if (this.facultyLocked()) {
+            this.form.controls.faculty_id.disable({ emitEvent: false });
+        } else {
+            this.form.controls.faculty_id.enable({ emitEvent: false });
+        }
         this.editing.set(true);
     }
 
@@ -312,10 +336,7 @@ export class StudentDetailPage implements OnInit {
         this.saving.set(true);
         this.studentService
             .update(student.id, {
-                faculty_id: raw.faculty_id,
-                program_id: raw.program_id,
-                level_id: raw.level_id,
-                academic_year_id: student.academic_year_id ?? null,
+                // Le parcours (faculté, programme, niveau, année) ne se modifie pas ici : `PUT /students/{id}` ne le prend pas.
                 first_name: blankToNull(raw.first_name),
                 last_name: blankToNull(raw.last_name),
                 middle_name: blankToNull(raw.middle_name),
@@ -354,7 +375,7 @@ export class StudentDetailPage implements OnInit {
                     study_city: blankToNull(raw.academic_background.study_city)
                 }
             })
-            .pipe(switchMap((updated) => this.studentService.getById(student.id).pipe(catchError(() => of(updated)))))
+            .pipe(switchMap((updated) => this.studentService.getDetail(student.id).pipe(catchError(() => of(updated)))))
             .subscribe({
                 next: (updated) => {
                     this.student.set({ ...updated, id: student.id });
@@ -364,7 +385,7 @@ export class StudentDetailPage implements OnInit {
                 },
                 error: (error: HttpErrorResponse) => {
                     this.saving.set(false);
-                    this.showError(error.error?.detail ?? 'Impossible de modifier l’étudiant.');
+                    this.showError(apiErrorMessage(error, 'Impossible de modifier l’étudiant.'));
                 }
             });
     }
@@ -372,7 +393,7 @@ export class StudentDetailPage implements OnInit {
     private loadStudent(id: string): void {
         this.loading.set(true);
         this.photoFailed.set(false);
-        this.studentService.getById(id).subscribe({
+        this.studentService.getDetail(id).subscribe({
             next: (student) => {
                 this.student.set(student);
                 this.patchForm(student);

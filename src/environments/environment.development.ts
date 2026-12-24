@@ -1,9 +1,9 @@
 export const environment = {
     production: false,
     appName: 'Smart-campus',
+    appVersion: '1.0.0',
+    userGuideUrl: 'https://gadnyz.github.io/smart-campus-front-end/',
     univesity: 'UNH',
-    // Same-origin /api so ng serve can proxy to the backend and avoid browser CORS.
     apiBaseUrl: '',
-    enableDebug: true,
-    SMARTCAMPUS_API_PASSWORD : 'admin@password'
+    enableDebug: true
 };

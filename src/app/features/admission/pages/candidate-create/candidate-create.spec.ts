@@ -13,7 +13,7 @@ describe('CandidateCreate', () => {
     beforeEach(async () => {
         const candidateService = jasmine.createSpyObj<CandidateService>(
             'CandidateService',
-            ['submit', 'requestDocumentUploadUrl', 'uploadDocument', 'confirmDocumentUpload']
+            ['submit', 'requestDocumentUploadUrl', 'confirmDocumentUpload']
         );
         const academicReferenceService =
             jasmine.createSpyObj<AdmissionAcademicReferenceService>(

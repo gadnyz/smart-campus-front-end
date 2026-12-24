@@ -3,90 +3,44 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { environment } from '@/environments/environment';
-import {
-    AddPrivilegesRequest,
-    AddRolesRequest,
-    CreateProfileRequest,
-    CreateRoleRequest,
-    PageableQuery,
-    PagedResponse,
-    PrivilegeResponse,
-    RoleResponse,
-    UserProfileResponse
-} from '../models/identity-management.model';
+import { PageableQuery, PagedResponse, PrivilegeResponse, RoleResponse } from '../models/identity-management.model';
 
+/**
+ * Catalogues des rôles et des privilèges, lus par la fiche utilisateur pour les droits d'accès
+ * par module. Leur gestion (création, suppression) n'est plus proposée dans l'application.
+ */
 @Injectable({ providedIn: 'root' })
 export class IdentityManagementService {
     private readonly http = inject(HttpClient);
     private readonly baseUrl = `${environment.apiBaseUrl}/api/v1`;
 
-    getRoles(query: PageableQuery = { page: 0, size: 100, sort: ['name,asc'] }, name?: string): Observable<PagedResponse<RoleResponse>> {
-        let params = this.buildPageableParams(query);
-
-        if (name) {
-            params = params.set('name', name);
-        }
-
-        return this.http.get<PagedResponse<RoleResponse>>(`${this.baseUrl}/roles`, { params });
+    getRoles(query: PageableQuery = { page: 0, size: 100, sort: ['name,asc'] }): Observable<PagedResponse<RoleResponse>> {
+        return this.http.get<PagedResponse<RoleResponse>>(`${this.baseUrl}/roles`, { params: this.buildPageableParams(query) });
     }
 
-    getRoleById(roleId: string): Observable<RoleResponse> {
-        return this.http.get<RoleResponse>(`${this.baseUrl}/roles/${roleId}`);
-    }
-
-    createRole(payload: CreateRoleRequest): Observable<RoleResponse> {
-        return this.http.post<RoleResponse>(`${this.baseUrl}/roles`, payload);
-    }
-
-    addPrivilegesToRole(roleId: string, payload: AddPrivilegesRequest): Observable<void> {
-        return this.http.post<void>(`${this.baseUrl}/roles/${roleId}/privileges`, payload);
+    /** Tous les rôles, page après page. */
+    getAllRoles(pageSize = 100): Observable<RoleResponse[]> {
+        return this.fetchAll((page) => this.getRoles({ page, size: pageSize, sort: ['name,asc'] }));
     }
 
     getPrivileges(query: PageableQuery = { page: 0, size: 100, sort: ['name,asc'] }): Observable<PagedResponse<PrivilegeResponse>> {
-        return this.http.get<PagedResponse<PrivilegeResponse>>(`${this.baseUrl}/privileges`, {
-            params: this.buildPageableParams(query)
-        });
+        return this.http.get<PagedResponse<PrivilegeResponse>>(`${this.baseUrl}/privileges`, { params: this.buildPageableParams(query) });
     }
 
-    /** Loads every privilege page (avoids backend size limits on a single request). */
+    /** Tous les privilèges, page après page (le backend limite la taille d'une page). */
     getAllPrivileges(pageSize = 100): Observable<PrivilegeResponse[]> {
-        const fetchPage = (page: number, acc: PrivilegeResponse[]): Observable<PrivilegeResponse[]> =>
-            this.getPrivileges({ page, size: pageSize, sort: ['name,asc'] }).pipe(
+        return this.fetchAll((page) => this.getPrivileges({ page, size: pageSize, sort: ['name,asc'] }));
+    }
+
+    private fetchAll<T>(fetchPage: (page: number) => Observable<PagedResponse<T>>): Observable<T[]> {
+        const next = (page: number, acc: T[]): Observable<T[]> =>
+            fetchPage(page).pipe(
                 switchMap((response) => {
-                    const next = [...acc, ...(response.content ?? [])];
-                    const totalPages = Math.max(response.total_pages ?? 1, 1);
-
-                    if (page + 1 >= totalPages) {
-                        return of(next);
-                    }
-
-                    return fetchPage(page + 1, next);
+                    const all = [...acc, ...(response.content ?? [])];
+                    return page + 1 >= Math.max(response.total_pages ?? 1, 1) ? of(all) : next(page + 1, all);
                 })
             );
-
-        return fetchPage(0, []);
-    }
-
-    getProfiles(query: PageableQuery = { page: 0, size: 100, sort: ['name,asc'] }): Observable<PagedResponse<UserProfileResponse>> {
-        return this.http.get<PagedResponse<UserProfileResponse>>(`${this.baseUrl}/profiles`, {
-            params: this.buildPageableParams(query)
-        });
-    }
-
-    getProfileById(profileId: string): Observable<UserProfileResponse> {
-        return this.http.get<UserProfileResponse>(`${this.baseUrl}/profiles/${profileId}`);
-    }
-
-    createProfile(payload: CreateProfileRequest): Observable<UserProfileResponse> {
-        return this.http.post<UserProfileResponse>(`${this.baseUrl}/profiles`, payload);
-    }
-
-    deleteProfile(profileId: string): Observable<void> {
-        return this.http.delete<void>(`${this.baseUrl}/profiles/${profileId}`);
-    }
-
-    addRolesToProfile(profileId: string, payload: AddRolesRequest): Observable<void> {
-        return this.http.post<void>(`${this.baseUrl}/profiles/${profileId}/roles`, payload);
+        return next(0, []);
     }
 
     private buildPageableParams(query: PageableQuery): HttpParams {

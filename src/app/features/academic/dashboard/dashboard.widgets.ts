@@ -1,5 +1,5 @@
 import { DashboardWidget } from '@/app/core/modules/app-feature.model';
-import { AcademicPermission } from '../permissions/permission.model';
+import { AcademicManage, AcademicPermission } from '../permissions/permission.model';
 import { FacultyStatsWidget } from './components/faculty-stats-widget';
 import { ProfessorStatsWidget } from './components/professor-stats-widget';
 
@@ -9,7 +9,7 @@ export const academicDashboardWidgets: DashboardWidget[] = [
         title: 'Facultés',
         module: 'academic',
         component: FacultyStatsWidget,
-        permissions: [AcademicPermission.FacultyReadAll],
+        permissions: AcademicManage.Faculty,
         mode: 'any',
         size: 'sm',
         order: 15
@@ -19,9 +19,20 @@ export const academicDashboardWidgets: DashboardWidget[] = [
         title: 'Professeurs',
         module: 'academic',
         component: ProfessorStatsWidget,
-        permissions: [AcademicPermission.ProfessorReadAll],
+        permissions: AcademicManage.Professor,
         mode: 'any',
+        hiddenWhenPermissions: [AcademicPermission.StudentReadOwn],
         size: 'sm',
         order: 16
+    },
+    // Étudiant : fiche personnelle (le droit `student:read:own` n'est donné qu'au profil Étudiant).
+    {
+        key: 'academic-student-enrollment',
+        title: 'Mon inscription',
+        module: 'academic',
+        loadComponent: () => import('./components/student-enrollment-widget').then((m) => m.StudentEnrollmentWidget),
+        permissions: [AcademicPermission.StudentReadOwn],
+        size: 'md',
+        order: 2
     }
 ];

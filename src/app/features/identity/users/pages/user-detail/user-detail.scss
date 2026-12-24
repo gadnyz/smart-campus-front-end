@@ -1,0 +1,133 @@
+/* Droits d'accès : une section par module, sur deux colonnes (à la manière d'Odoo). */
+.access-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 2.5rem;
+}
+
+.access-section__title {
+    margin: 0 0 0.75rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--surface-border);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-color);
+}
+
+.access-row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 9rem) 1fr;
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.5rem;
+}
+
+.access-row__label {
+    color: var(--text-color);
+}
+
+.access-row__control {
+    width: 100%;
+    max-width: 18rem;
+}
+
+@media (max-width: 768px) {
+    .access-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* En-tête à la manière d'Odoo : photo circulaire (ou initiale) à gauche, informations utiles à droite, sans icônes. */
+.user-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.5rem;
+}
+
+.user-header__avatar {
+    flex: 0 0 auto;
+    width: 6rem;
+    height: 6rem;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-color);
+    color: var(--primary-contrast-color, #fff);
+    font-size: 2.75rem;
+    font-weight: 600;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+/* La photo s'ouvre en grand au clic. */
+.user-header__avatar--zoom {
+    padding: 0;
+    border: 0;
+    cursor: zoom-in;
+    transition: box-shadow 0.15s ease;
+
+    &:hover {
+        box-shadow: 0 0 0 3px var(--primary-color);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 3px;
+    }
+}
+
+.user-photo-dialog__image {
+    display: block;
+    width: 100%;
+    max-height: 75vh;
+    object-fit: contain;
+}
+
+.user-header__info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.user-header__name {
+    margin: 0 0 0.5rem;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.user-header__line {
+    margin: 0 0 0.25rem;
+    color: var(--text-color-secondary);
+    overflow-wrap: anywhere;
+}
+
+.user-header__status {
+    flex: 0 0 auto;
+}
+
+.user-profiles {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--surface-border);
+}
+
+@media (max-width: 576px) {
+    .user-header {
+        flex-wrap: wrap;
+    }
+
+    .user-header__avatar {
+        width: 4.5rem;
+        height: 4.5rem;
+        font-size: 2rem;
+    }
+}

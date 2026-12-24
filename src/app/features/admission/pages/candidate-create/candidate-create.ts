@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,6 +21,7 @@ import { DatePicker } from 'primeng/datepicker';
 import { InputNumber } from 'primeng/inputnumber';
 import { Divider } from 'primeng/divider';
 import { StepperModule } from 'primeng/stepper';
+import { readableApiText } from '@/app/shared/http/readable-api-text';
 
 import {
     type CountryCode,
@@ -27,6 +29,7 @@ import {
     getCountryCallingCode,
     parsePhoneNumberFromString
 } from 'libphonenumber-js/max';
+import { levelLabel } from '@/app/features/academic/academic.public-api';
 
 type CountryOption = {
     code: CountryCode;
@@ -182,7 +185,6 @@ export class CandidateCreate implements OnInit {
     });
 
     ngOnInit(): void {
-        this.coreSettingsStore.load();
         this.admissionSettingsStore.load();
 
         const routePublicMode = this.route.snapshot.data['publicMode'];
@@ -273,7 +275,7 @@ export class CandidateCreate implements OnInit {
                     }
 
                     if (error.status === 404) {
-                        this.showError(error.error?.detail ?? 'Une référence académique est introuvable.');
+                        this.showError(apiErrorMessage(error, 'Une référence académique est introuvable.'));
                         return;
                     }
 
@@ -422,7 +424,7 @@ export class CandidateCreate implements OnInit {
             facultyName: program.faculty_name,
             levels: (program.levels ?? [])
                 .map((item) => ({
-                    label: item.level.code ? `${item.level.code} - ${item.level.name}` : item.level.name,
+                    label: levelLabel(item.level),
                     value: item.level.id,
                     isCommon: item.is_common,
                     order: item.level.level_order ?? 0
@@ -515,7 +517,7 @@ export class CandidateCreate implements OnInit {
 
     private extractApiDetail(error: HttpErrorResponse): string | null {
         const detail = error.error?.detail;
-        return typeof detail === 'string' && detail.trim() ? detail.trim() : null;
+        return typeof detail === 'string' && detail.trim() ? readableApiText(detail) || null : null;
     }
 
     private readonly stepFields: Record<number, string[]> = {
@@ -681,6 +683,7 @@ export class CandidateCreate implements OnInit {
     }
 
     private normalizePhone(value: string, country: CountryCode): string {
+        
         const normalized = value.trim();
 
         if (!normalized) {

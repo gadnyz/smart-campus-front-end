@@ -1,73 +1,57 @@
 <p-toast />
 <p-confirmdialog [style]="{ width: '450px' }" />
 
-<app-content-subtopbar kicker="Paramètres Academic" title="Niveaux" [actions]="actions()" />
+<app-content-subtopbar kicker="Paramètres" title="Niveaux" [actions]="actions()" />
 
 <div class="card">
-    <p-table
-        #dt
-        [value]="levels()"
-        [loading]="loading()"
-        [paginator]="true"
-        [rows]="10"
-        [rowsPerPageOptions]="[10, 20, 50]"
-        [globalFilterFields]="['code', 'name']"
-        [rowHover]="true"
-        dataKey="id"
-        responsiveLayout="scroll"
-        currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} niveaux"
-        [showCurrentPageReport]="true"
-        [tableStyle]="{ 'min-width': '40rem' }"
-    >
+    <p-table styleClass="stack-table" [value]="list.rows()" [loading]="loading()" [paginator]="true" [rows]="10"
+        [rowsPerPageOptions]="[10, 20, 50]" [rowHover]="true" dataKey="id"
+        [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true"
+        responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} niveaux"
+        [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
         <ng-template pTemplate="caption">
-            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div class="font-semibold text-xl">Liste des niveaux</div>
-                <p-iconfield>
-                    <p-inputicon styleClass="pi pi-search" />
-                    <input pInputText type="text" placeholder="Rechercher..." (input)="onGlobalFilter(dt, $event)" />
-                </p-iconfield>
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="deleting()"
+                        [labels]="{ one: 'niveau sélectionné', many: 'niveaux sélectionnés' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Liste des niveaux" storageKey="academic.levels" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="load()" />
+                </div>
+                <app-data-filter [columns]="list.columns" [rows]="levels()" [(query)]="list.query" searchPlaceholder="Code ou nom du niveau…" />
             </div>
         </ng-template>
 
         <ng-template pTemplate="header">
             <tr>
-                <th pSortableColumn="code">Code <p-sortIcon field="code" /></th>
-                <th pSortableColumn="name">Nom <p-sortIcon field="name" /></th>
-                <th pSortableColumn="level_order">Ordre <p-sortIcon field="level_order" /></th>
-                <th style="width: 8rem">Actions</th>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher tous les niveaux de la page" /></th>
+                @for (column of list.shownColumns(); track column.key) {
+                <th>{{ column.label }}</th>
+                }
+                <th class="row-actions-cell"><span class="sr-only">Actions</span></th>
             </tr>
         </ng-template>
 
         <ng-template pTemplate="body" let-level>
             <tr>
-                <td>{{ level.code }}</td>
-                <td>{{ level.name }}</td>
-                <td>{{ level.level_order }}</td>
-                <td>
-                    <div class="flex gap-2">
+                <td><p-tableCheckbox [value]="level" [ariaLabel]="'Cocher le niveau ' + level.code" /></td>
+                @for (column of list.shownColumns(); track column.key) {
+                <td [attr.data-label]="column.label">{{ list.cellText(column, level) || '—' }}</td>
+                }
+                <td class="row-actions-cell">
+                    <div class="row-actions">
+                        @if (canCreate()) {
+                        <button pButton type="button" icon="pi pi-copy" [rounded]="true" [text]="true" size="small" severity="secondary"
+                            [loading]="duplicating() === level.id" [disabled]="duplicating() !== null"
+                            [attr.aria-label]="'Dupliquer ' + level.code" (click)="duplicate(level)"></button>
+                        }
                         @if (canUpdate()) {
-                        <button
-                            pButton
-                            type="button"
-                            icon="pi pi-pencil"
-                            rounded
-                            outlined
-                            severity="info"
-                            [attr.aria-label]="'Modifier ' + level.code"
-                            (click)="openEditDialog(level)"
-                        ></button>
+                        <button pButton type="button" icon="pi pi-pencil" [rounded]="true" [text]="true" size="small"
+                            [attr.aria-label]="'Modifier ' + level.code" (click)="openEditDialog(level)"></button>
                         }
                         @if (canDelete()) {
-                        <button
-                            pButton
-                            type="button"
-                            icon="pi pi-trash"
-                            rounded
-                            outlined
-                            severity="danger"
-                            [attr.aria-label]="'Supprimer ' + level.code"
-                            (click)="confirmDelete(level)"
-                        ></button>
+                        <button pButton type="button" icon="pi pi-trash" [rounded]="true" [text]="true" size="small" severity="danger"
+                            [attr.aria-label]="'Supprimer ' + level.code" (click)="confirmDelete(level)"></button>
                         }
                     </div>
                 </td>
@@ -76,7 +60,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="4">Aucun niveau.</td>
+                <td [attr.colspan]="list.shownColumns().length + 2">Aucun niveau.</td>
             </tr>
         </ng-template>
     </p-table>
@@ -92,7 +76,7 @@
 >
     <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="submit()">
         <div>
-            <label for="levelCode" class="block text-sm text-color-secondary mb-1">Code</label>
+            <label for="levelCode" class="block text-sm text-color-secondary mb-1">Code *</label>
             <input pInputText id="levelCode" formControlName="code" placeholder="L1" class="w-full" />
             @if (isInvalid('code')) {
             <small class="text-red-500 block mt-1">Le code est obligatoire.</small>
@@ -100,7 +84,7 @@
         </div>
 
         <div>
-            <label for="levelName" class="block text-sm text-color-secondary mb-1">Nom</label>
+            <label for="levelName" class="block text-sm text-color-secondary mb-1">Nom *</label>
             <input pInputText id="levelName" formControlName="name" placeholder="Licence 1" class="w-full" />
             @if (isInvalid('name')) {
             <small class="text-red-500 block mt-1">Le nom est obligatoire.</small>
@@ -108,7 +92,7 @@
         </div>
 
         <div>
-            <label for="levelOrder" class="block text-sm text-color-secondary mb-1">Ordre</label>
+            <label for="levelOrder" class="block text-sm text-color-secondary mb-1">Ordre *</label>
             <p-inputnumber inputId="levelOrder" formControlName="order" [min]="1" [showButtons]="true" class="w-full" />
             @if (isInvalid('order')) {
             <small class="text-red-500 block mt-1">L’ordre doit être un entier ≥ 1.</small>

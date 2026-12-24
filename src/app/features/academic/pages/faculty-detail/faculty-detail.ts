@@ -1,4 +1,7 @@
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
+import { writeAuthorities } from '@/app/core/permissions/permission-scope';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,7 +16,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { ContentSubtopbar, SubtopbarAction, SubtopbarNavigation } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { AuthService } from '@/app/core/auth/services/auth.service';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { UsersService } from '@/app/features/identity/users/services/user.service';
@@ -21,6 +24,7 @@ import { AcademicPermission } from '../../permissions/permission.model';
 import { Faculty, FacultyLeadership, FacultyLeadershipRole } from '../../models/faculty.model';
 import { Program, ProgramLevel } from '../../models/program.model';
 import { FacultyService } from '../../services/faculty.service';
+import { SafProfileSync, SafProfileSyncService } from '../../services/saf-profile-sync.service';
 import { ProgramService } from '../../services/program.service';
 import { LevelService } from '../../services/level.service';
 import { AcademicCatalogService } from '../../services/academic-catalog.service';
@@ -28,6 +32,7 @@ import {
     DetailNavigationService,
     DetailNavigationState
 } from '@/app/shared/navigation/detail-navigation.service';
+import { levelLabel } from '../../utils/promotion-label';
 
 @Component({
     selector: 'app-faculty-detail',
@@ -56,6 +61,7 @@ export class FacultyDetailPage implements OnInit {
     private readonly programService = inject(ProgramService);
     private readonly levelService = inject(LevelService);
     private readonly usersService = inject(UsersService);
+    private readonly safProfileSync = inject(SafProfileSyncService);
     private readonly authService = inject(AuthService);
     private readonly academicCatalog = inject(AcademicCatalogService);
     private readonly confirmationService = inject(ConfirmationService);
@@ -68,6 +74,8 @@ export class FacultyDetailPage implements OnInit {
     readonly faculty = signal<Faculty | null>(null);
     readonly programs = signal<Program[]>([]);
     readonly leadership = signal<FacultyLeadership[]>([]);
+    readonly programsLoading = signal(false);
+    readonly leadershipLoading = signal(false);
     readonly loading = signal(false);
     readonly programDialogVisible = signal(false);
     readonly leadershipDialogVisible = signal(false);
@@ -89,19 +97,19 @@ export class FacultyDetailPage implements OnInit {
     ];
 
     readonly canUpdatePrograms = computed(() =>
-        this.permissionService.hasAnyPermission([AcademicPermission.ProgramUpdateAll])
+        this.permissionService.canWrite('academic:program:update')
     );
 
     readonly canCreatePrograms = computed(() =>
-        this.permissionService.hasAnyPermission([AcademicPermission.ProgramCreateAll])
+        this.permissionService.canWrite('academic:program:create')
     );
 
     readonly canDeletePrograms = computed(() =>
-        this.permissionService.hasAnyPermission([AcademicPermission.ProgramDeleteAll])
+        this.permissionService.canWrite('academic:program:delete')
     );
 
     readonly canManageLeadership = computed(() =>
-        this.permissionService.hasAnyPermission([AcademicPermission.FacultyUpdateAll])
+        this.permissionService.canWrite('academic:faculty:update')
     );
 
     readonly canShowProgramActions = computed(
@@ -113,9 +121,8 @@ export class FacultyDetailPage implements OnInit {
     readonly title = computed(() => {
         const faculty = this.faculty();
         const name = faculty ? `${faculty.code} — ${faculty.name}` : 'Faculté';
-        const position = this.navigationState()?.label;
 
-        return position ? `${name} (${position})` : name;
+        return name;
     });
 
     readonly canGoPrevious = computed(() => this.navigationState()?.hasPrevious ?? false);
@@ -141,6 +148,21 @@ export class FacultyDetailPage implements OnInit {
 
     readonly ownFaculty = signal(false);
 
+    /** Précédent et Suivant dans la sous-barre, avec la position dans la liste. */
+    readonly navigation = computed<SubtopbarNavigation | null>(() => {
+        const state = this.navigationState();
+        if (!state) {
+            return null;
+        }
+        return {
+            position: state.label,
+            hasPrevious: !(!this.canGoPrevious() || this.loading()),
+            hasNext: !(!this.canGoNext() || this.loading()),
+            previous: () => this.goToPreviousFaculty(),
+            next: () => this.goToNextFaculty()
+        };
+    });
+
     readonly actions = computed<SubtopbarAction[]>(() => {
         if (this.ownFaculty() || !this.permissionService.hasAnyPermission([AcademicPermission.FacultyReadAll])) {
             return [];
@@ -155,24 +177,11 @@ export class FacultyDetailPage implements OnInit {
                 command: () => void this.router.navigate(['/academic/faculties'])
             },
             {
-                label: 'Précédent',
-                icon: 'pi pi-chevron-left',
-                severity: 'secondary',
-                disabled: !this.canGoPrevious() || this.loading(),
-                command: () => this.goToPreviousFaculty()
-            },
-            {
-                label: 'Suivant',
-                icon: 'pi pi-chevron-right',
-                severity: 'secondary',
-                disabled: !this.canGoNext() || this.loading(),
-                command: () => this.goToNextFaculty()
-            },
-            {
                 label: 'Modifier',
+                primary: true,
                 icon: 'pi pi-pencil',
                 command: () => this.openEditFaculty(),
-                permissions: [AcademicPermission.FacultyUpdateAll]
+                permissions: writeAuthorities('academic:faculty:update')
             },
             {
                 label: 'Supprimer',
@@ -180,7 +189,7 @@ export class FacultyDetailPage implements OnInit {
                 severity: 'danger',
                 outlined: true,
                 command: () => this.confirmDeleteFaculty(),
-                permissions: [AcademicPermission.FacultyDeleteAll]
+                permissions: writeAuthorities('academic:faculty:delete')
             }
         ];
     });
@@ -192,7 +201,7 @@ export class FacultyDetailPage implements OnInit {
         this.levelService.getAll().subscribe({
             next: (levels) =>
                 this.levelOptions.set(
-                    levels.map((level) => ({ label: `${level.code} — ${level.name}`, value: level.id }))
+                    levels.map((level) => ({ label: levelLabel(level), value: level.id }))
                 )
         });
 
@@ -224,7 +233,8 @@ export class FacultyDetailPage implements OnInit {
 
         this.loading.set(true);
 
-        this.usersService.getUserById(session.id).subscribe({
+        // `/users/me` : `/users/{id}` est réservé aux administrateurs.
+        this.usersService.getMe().subscribe({
             next: (user) => this.resolveOwnFaculty(session.id, user.faculty_id ?? session.faculty_id),
             error: () => this.resolveOwnFaculty(session.id, session.faculty_id)
         });
@@ -308,7 +318,7 @@ export class FacultyDetailPage implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.savingProgram.set(false);
-                this.showError(error.error?.detail ?? 'Impossible d’enregistrer le programme.');
+                this.showError(apiErrorMessage(error, 'Impossible d’enregistrer le programme.'));
             }
         });
     }
@@ -371,11 +381,18 @@ export class FacultyDetailPage implements OnInit {
                     this.savingLeadership.set(false);
                     this.leadershipDialogVisible.set(false);
                     this.loadLeadership(faculty.id);
-                    this.showSuccess('Rôle de direction assigné.');
+                    if (raw.role !== 'SAF') {
+                        this.showSuccess('Rôle de direction assigné.');
+                        return;
+                    }
+                    // La fonction SAF ne donne aucun droit : le profil ACADEMIC_SECRETARY les porte.
+                    this.safProfileSync
+                        .afterAssign(raw.user_id as string, faculty.id)
+                        .subscribe((sync) => this.reportSafSync(sync, 'SAF assigné.', faculty.name));
                 },
                 error: (error: HttpErrorResponse) => {
                     this.savingLeadership.set(false);
-                    this.showError(error.error?.detail ?? 'Impossible d’assigner ce rôle.');
+                    this.showError(apiErrorMessage(error, 'Impossible d’assigner ce rôle.'));
                 }
             });
     }
@@ -397,15 +414,19 @@ export class FacultyDetailPage implements OnInit {
         return this.roleOptions.find((item) => item.value === role)?.label ?? role;
     }
 
+    /**
+     * La fiche, les programmes et la direction partent ensemble : les programmes (l'appel le plus
+     * lent) n'attendent plus la fiche. Les tableaux restent en chargement tant qu'ils n'ont rien.
+     */
     private loadFaculty(id: string): void {
         this.loading.set(true);
+        this.loadPrograms(id);
+        this.loadLeadership(id);
 
         this.facultyService.getById(id).subscribe({
             next: (faculty) => {
                 this.faculty.set(faculty);
                 this.loading.set(false);
-                this.loadPrograms(id);
-                this.loadLeadership(id);
             },
             error: () => {
                 this.loading.set(false);
@@ -415,18 +436,25 @@ export class FacultyDetailPage implements OnInit {
     }
 
     private loadPrograms(facultyId: string): void {
+        this.programsLoading.set(true);
         this.programService.getByFaculty(facultyId).subscribe({
-            next: (programs) => this.programs.set(programs),
-            error: (error: HttpErrorResponse) =>
-                this.showError(error.error?.detail ?? 'Impossible de charger les programmes.')
+            next: (programs) => {
+                this.programs.set(programs);
+                this.programsLoading.set(false);
+            },
+            error: (error: HttpErrorResponse) => {
+                this.programsLoading.set(false);
+                this.showError(apiErrorMessage(error, 'Impossible de charger les programmes.'));
+            }
         });
     }
 
     private loadLeadership(facultyId: string): void {
-        this.facultyService.getLeadership(facultyId).subscribe({
+        this.leadershipLoading.set(true);
+        this.facultyService.getLeadership(facultyId).pipe(finalize(() => this.leadershipLoading.set(false))).subscribe({
             next: (items) => this.leadership.set(items.filter((item) => item.active !== false)),
             error: (error: HttpErrorResponse) =>
-                this.showError(error.error?.detail ?? 'Impossible de charger la direction.')
+                this.showError(apiErrorMessage(error, 'Impossible de charger la direction.'))
         });
     }
 
@@ -441,7 +469,7 @@ export class FacultyDetailPage implements OnInit {
                 this.showSuccess(`Programme ${program.code} supprimé.`);
             },
             error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de supprimer ce programme.');
+                this.showError(apiErrorMessage(error, 'Impossible de supprimer ce programme.'));
             }
         });
     }
@@ -456,12 +484,34 @@ export class FacultyDetailPage implements OnInit {
         this.facultyService.revokeLeadership(faculty.id, item.id).subscribe({
             next: () => {
                 this.loadLeadership(faculty.id);
-                this.showSuccess('Rôle retiré.');
+                if (item.role !== 'SAF') {
+                    this.showSuccess('Rôle retiré.');
+                    return;
+                }
+                this.safProfileSync.afterRevoke(item.user_id, faculty.id).subscribe((sync) => this.reportSafSync(sync, 'Rôle SAF retiré.', faculty.name));
             },
             error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de retirer ce rôle.');
+                this.showError(apiErrorMessage(error, 'Impossible de retirer ce rôle.'));
             }
         });
+    }
+
+    private reportSafSync(sync: SafProfileSync, done: string, facultyName: string): void {
+        if (sync.failure) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Profil non synchronisé',
+                detail: `${done} Mais le profil Secrétaire académique n’a pas pu être mis à jour (${sync.failure}) : faites-le dans Paramètres › Identité › Utilisateurs.`,
+                life: 8000
+            });
+            return;
+        }
+        const changes = [
+            sync.profileAdded ? 'profil Secrétaire académique attribué' : '',
+            sync.profileRemoved ? 'profil Secrétaire académique retiré' : '',
+            sync.facultyAligned ? `compte rattaché à ${facultyName}` : ''
+        ].filter(Boolean);
+        this.showSuccess(changes.length ? `${done} ${changes.join(', ')}.` : done);
     }
 
     private goToNotFound(): void {
@@ -503,7 +553,7 @@ export class FacultyDetailPage implements OnInit {
                 },
                 error: (error: HttpErrorResponse) => {
                     this.savingFaculty.set(false);
-                    this.showError(error.error?.detail ?? 'Impossible de modifier la faculté.');
+                    this.showError(apiErrorMessage(error, 'Impossible de modifier la faculté.'));
                 }
             });
     }
@@ -535,7 +585,7 @@ export class FacultyDetailPage implements OnInit {
                 void this.router.navigate(['/academic/faculties']);
             },
             error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de supprimer cette faculté.');
+                this.showError(apiErrorMessage(error, 'Impossible de supprimer cette faculté.'));
             }
         });
     }

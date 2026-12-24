@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
+import { FormBuilder, FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
     Component,
@@ -10,40 +11,29 @@ import {
     signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-    DomSanitizer,
-    SafeResourceUrl
-} from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { AvatarModule } from 'primeng/avatar';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
-import { DividerModule } from 'primeng/divider';
-import { ImageModule } from 'primeng/image';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { ToastModule } from 'primeng/toast';
 
 import {
     EMPTY,
-    Observable,
     catchError,
     distinctUntilChanged,
     filter,
-    finalize,
-    forkJoin,
     map,
     of,
     switchMap,
     tap
 } from 'rxjs';
 
+import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import {
     DetailNavigationContext,
@@ -51,9 +41,8 @@ import {
 } from '@/app/shared/navigation/detail-navigation.service';
 import {
     ContentSubtopbar,
-    SubtopbarAction
+    SubtopbarAction, SubtopbarNavigation
 } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
-import { isSignedUrlExpiredOrExpiring } from '@/app/shared/utils/signed-url';
 
 import {
     CandidateDocument,
@@ -62,36 +51,32 @@ import {
     CandidatureStatus,
     PagedResponse
 } from '../../models/candidate.model';
-import { AdmissionPermission } from '../../permissions/permission.model';
+import { AdmissionResource } from '../../permissions/permission.model';
 import {
     AdmissionAcademicReferenceService,
     CandidateAcademicLabels
 } from '../../services/admission-academic-reference.service';
 import { CandidateService } from '../../services/candidate.service';
 import {
-    CandidateStatusSeverity,
-    candidateStatusSeverity,
-    formatCandidateDate,
-    formatCandidateDateTime,
-    formatCandidateDocumentType,
-    formatCandidateGender,
-    formatCandidatureStatus,
-    formatCandidatureType,
-    formatMaritalStatus,
-    resolveCandidateDocumentKind
-} from '../../utils/candidate-format';
-
-type CandidateDetailRow = {
-    label: string;
-    value: string | number | null | undefined;
-};
-
-type CandidateDetailSection = {
-    title: string;
-    description: string;
-    icon: string;
-    rows: CandidateDetailRow[];
-};
+    CandidateAcademicChoices,
+    CandidateDocumentPreview,
+    CandidateDossierDocuments,
+    CandidateDossierForm,
+    CandidateDossierHero,
+    CandidateDossierSections,
+    DossierDocumentUrls,
+    DossierSection,
+    buildDossierSections,
+    candidateFullName,
+    candidateUpdatePayload,
+    createCandidateForm,
+    enableCandidateForm,
+    invalidCandidateFields,
+    patchCandidateForm,
+    photoDocument,
+    requiredDocuments
+} from '../../components/candidate-dossier';
+import { candidateStatusSeverity, formatCandidatureStatus } from '../../utils/candidate-format';
 
 type CandidateName = Pick<
     CandidateResponse,
@@ -104,19 +89,19 @@ type CandidateName = Pick<
     imports: [
         CommonModule,
         FormsModule,
-        AvatarModule,
         ButtonModule,
-        CardModule,
         ConfirmDialogModule,
         DialogModule,
-        DividerModule,
-        ImageModule,
         ProgressBarModule,
         SkeletonModule,
-        TagModule,
         TextareaModule,
         ToastModule,
-        ContentSubtopbar
+        ContentSubtopbar,
+        CandidateDossierHero,
+        CandidateDossierSections,
+        CandidateDossierDocuments,
+        CandidateDocumentPreview,
+        CandidateDossierForm
     ],
     templateUrl: './candidate-detail.html',
     styleUrl: './candidate-detail.scss',
@@ -129,7 +114,6 @@ export class CandidateDetail implements OnInit {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly sanitizer = inject(DomSanitizer);
 
     private readonly candidateService =
         inject(CandidateService);
@@ -143,11 +127,15 @@ export class CandidateDetail implements OnInit {
     private readonly permissionService =
         inject(PermissionService);
 
+    private readonly facultyScope = inject(FacultyScopeService);
+
     private readonly confirmationService =
         inject(ConfirmationService);
 
     private readonly messageService =
         inject(MessageService);
+
+    private readonly fb = inject(FormBuilder);
 
     private readonly navigationScope =
         'admission.candidates';
@@ -166,32 +154,34 @@ export class CandidateDetail implements OnInit {
         signal<CandidateAcademicLabels | null>(null);
 
     readonly photoLoadFailed = signal(false);
-    readonly previewDocument =
-        signal<CandidateDocument | null>(null);
-
+    readonly previewDocument = signal<CandidateDocument | null>(null);
     readonly previewVisible = signal(false);
+
+    /** Modification du dossier par le personnel (`PUT /candidates/{id}`). */
+    readonly editing = signal(false);
+    readonly saving = signal(false);
+    readonly form = createCandidateForm(this.fb);
+    readonly choices = new CandidateAcademicChoices(this.academicReferenceService, this.form, () => this.editing(), this.destroyRef);
 
     readonly rejectDialogVisible = signal(false);
     readonly rejectReason = signal('');
 
-    readonly documentViewUrls = signal<Record<string, string>>({});
-
-    private readonly documentViewUrlRefreshAttempts =
-        new Map<string, number>();
-
-    private readonly maxDocumentViewUrlRefreshes = 2;
+    /** URL signées des pièces, par la route du personnel. */
+    readonly documentUrls = new DossierDocumentUrls(
+        (document) => this.candidateService.resolveDocumentViewUrl(this.requestedCandidateId() || this.candidate()?.id || '', document),
+        this.destroyRef
+    );
 
     readonly busy = computed(
         () =>
             this.refreshing() ||
             this.navigationLoading() ||
+            this.saving() ||
             this.processingAction() !== null
     );
 
-    readonly canManageCandidate =
-        this.permissionService.hasPermission(
-            AdmissionPermission.AdmissionCandidateUpdateAll
-        );
+    /** Valider ou rejeter : modifier les candidatures de sa faculté ou de toutes. */
+    readonly canManageCandidate = this.permissionService.canWrite(`${AdmissionResource.Candidate}:update`);
 
     readonly navigationState = computed(() => {
         const id = this.requestedCandidateId();
@@ -224,300 +214,22 @@ export class CandidateDetail implements OnInit {
             : 'Détail candidature';
     });
 
-    readonly candidateInitial = computed(() => {
-        const current = this.candidate();
-
-        return (
-            current?.first_name?.trim().charAt(0) ||
-            current?.last_name?.trim().charAt(0) ||
-            '?'
-        ).toUpperCase();
-    });
-
-    readonly photoDocument = computed(
-        () =>
-            this.candidate()?.documents?.find(
-                (document) =>
-                    document.document_type === 'PHOTO'
-            ) ?? null
-    );
-
     readonly photoUrl = computed(() => {
-        if (this.photoLoadFailed()) {
-            return '';
-        }
-
-        const photo = this.photoDocument();
-
-        return photo
-            ? this.documentViewUrls()[photo.id] ?? ''
-            : '';
+        const photo = photoDocument(this.candidate());
+        return photo && !this.photoLoadFailed() ? this.documentUrls.url(photo) : '';
     });
 
-    readonly supportingDocuments = computed(
-        () =>
-            this.candidate()?.documents?.filter(
-                (document) =>
-                    document.document_type !== 'PHOTO'
-            ) ?? []
-    );
+    readonly documents = computed(() => requiredDocuments(this.candidate()));
 
-    readonly previewTitle = computed(() => {
+    readonly previewUrl = computed(() => {
         const document = this.previewDocument();
-
-        return document
-            ? formatCandidateDocumentType(
-                document.document_type
-            )
-            : 'Prévisualisation du document';
+        return document ? this.documentUrls.url(document) : '';
     });
 
-    readonly safePreviewUrl =
-        computed<SafeResourceUrl | null>(() => {
-            const document = this.previewDocument();
-
-            if (
-                !document ||
-                this.documentKind(document) !== 'pdf'
-            ) {
-                return null;
-            }
-
-            const viewUrl =
-                this.documentViewUrls()[document.id];
-
-            if (!viewUrl) {
-                return null;
-            }
-
-            try {
-                const url = new URL(
-                    viewUrl,
-                    window.location.origin
-                );
-
-                if (
-                    url.protocol !== 'http:' &&
-                    url.protocol !== 'https:'
-                ) {
-                    return null;
-                }
-
-                return this.sanitizer
-                    .bypassSecurityTrustResourceUrl(
-                        url.toString()
-                    );
-            } catch {
-                return null;
-            }
-        });
-
-    readonly detailSections =
-        computed<CandidateDetailSection[]>(() => {
-            const candidate = this.candidate();
-            const labels = this.academicLabels();
-
-            if (!candidate) return [];
-
-            return [
-                {
-                    title: 'Informations personnelles',
-                    description:
-                        'Identité, contact et origine du candidat.',
-                    icon: 'pi pi-user',
-                    rows: [
-                        {
-                            label: 'Prénom',
-                            value: candidate.first_name
-                        },
-                        {
-                            label: 'Post-nom',
-                            value: candidate.middle_name
-                        },
-                        {
-                            label: 'Nom',
-                            value: candidate.last_name
-                        },
-                        {
-                            label: 'Genre',
-                            value: formatCandidateGender(
-                                candidate.gender
-                            )
-                        },
-                        {
-                            label: 'Date de naissance',
-                            value: formatCandidateDate(
-                                candidate.birth_date
-                            )
-                        },
-                        {
-                            label: 'Lieu de naissance',
-                            value: candidate.birth_place
-                        },
-                        {
-                            label: 'État civil',
-                            value: formatMaritalStatus(
-                                candidate.marital_status
-                            )
-                        },
-                        {
-                            label: 'Nationalité',
-                            value: candidate.nationality
-                        },
-                        {
-                            label: 'Email',
-                            value: candidate.email
-                        },
-                        {
-                            label: 'Téléphone',
-                            value: candidate.phone
-                        },
-                        {
-                            label: 'Province',
-                            value: candidate.origin.province
-                        },
-                        {
-                            label: 'Territoire',
-                            value: candidate.origin.territory
-                        },
-                        {
-                            label: 'Secteur',
-                            value: candidate.origin.sector
-                        },
-                        {
-                            label: 'Commune',
-                            value: candidate.origin.commune
-                        }
-                    ]
-                },
-                {
-                    title: 'Choix académiques',
-                    description:
-                        'Cursus demandé et parcours scolaire.',
-                    icon: 'pi pi-graduation-cap',
-                    rows: [
-                        {
-                            label: 'Type de candidature',
-                            value: formatCandidatureType(
-                                candidate.candidature.type
-                            )
-                        },
-                        {
-                            label: 'Soumise le',
-                            value: formatCandidateDateTime(
-                                candidate.candidature
-                                    .submitted_at
-                            )
-                        },
-                        {
-                            label: 'Année académique',
-                            value:
-                                labels?.academicYearLabel ??
-                                candidate.academic_year_id
-                        },
-                        {
-                            label: 'Faculté',
-                            value:
-                                labels?.facultyLabel ??
-                                candidate.faculty_id
-                        },
-                        {
-                            label: 'Programme',
-                            value:
-                                labels?.programLabel ??
-                                candidate.program_id
-                        },
-                        {
-                            label: 'Niveau',
-                            value:
-                                labels?.levelLabel ??
-                                candidate.level_id
-                        },
-                        {
-                            label: 'École',
-                            value:
-                                candidate.academic_background
-                                    .school_name
-                        },
-                        {
-                            label: 'Option',
-                            value:
-                                candidate.academic_background
-                                    .option
-                        },
-                        {
-                            label: 'Pourcentage',
-                            value:
-                                `${candidate.academic_background.percentage}%`
-                        },
-                        {
-                            label: 'Année de fin',
-                            value:
-                                candidate.academic_background
-                                    .graduation_year
-                        },
-                        {
-                            label: 'Pays des études',
-                            value:
-                                candidate.academic_background
-                                    .study_country
-                        },
-                        {
-                            label: 'Ville des études',
-                            value:
-                                candidate.academic_background
-                                    .study_city
-                        }
-                    ]
-                },
-                {
-                    title: 'Famille et urgence',
-                    description:
-                        'Tuteur et personne à contacter.',
-                    icon: 'pi pi-users',
-                    rows: [
-                        {
-                            label: 'Nom du tuteur',
-                            value: candidate.tutor.full_name
-                        },
-                        {
-                            label: 'Email du tuteur',
-                            value: candidate.tutor.email
-                        },
-                        {
-                            label: 'Téléphone du tuteur',
-                            value: candidate.tutor.phone
-                        },
-                        {
-                            label: 'Profession du tuteur',
-                            value: candidate.tutor.profession
-                        },
-                        {
-                            label: 'Contact d’urgence',
-                            value:
-                                candidate.emergency_contact
-                                    .full_name
-                        },
-                        {
-                            label: 'Email d’urgence',
-                            value:
-                                candidate.emergency_contact.email
-                        },
-                        {
-                            label: 'Téléphone d’urgence',
-                            value:
-                                candidate.emergency_contact.phone
-                        },
-                        {
-                            label: 'Lien avec le candidat',
-                            value:
-                                candidate.emergency_contact
-                                    .relationship
-                        }
-                    ]
-                }
-            ];
-        });
+    readonly sections = computed<DossierSection[]>(() => {
+        const candidate = this.candidate();
+        return candidate ? buildDossierSections(candidate, this.academicLabels()) : [];
+    });
 
     readonly canValidate = computed(() => {
         const status =
@@ -539,6 +251,12 @@ export class CandidateDetail implements OnInit {
         );
     });
 
+    /** Modifiable tant que le dossier n'est ni validé, ni rejeté, ni annulé. */
+    readonly canEdit = computed(() => {
+        const status = this.candidate()?.candidature.status;
+        return this.canManageCandidate && (status === 'DRAFT' || status === 'PENDING');
+    });
+
     readonly currentStatus = computed(
         () => this.candidate()?.candidature.status ?? null
     );
@@ -555,7 +273,46 @@ export class CandidateDetail implements OnInit {
             : 'secondary';
     });
 
-    readonly actions = computed<SubtopbarAction[]>(() => [
+    /** Précédent et Suivant dans la sous-barre, avec la position dans la liste. */
+    readonly navigation = computed<SubtopbarNavigation | null>(() => {
+        const state = this.navigationState();
+        if (!state) {
+            return null;
+        }
+        return {
+            position: state.label,
+            hasPrevious: !(!this.canGoPrevious() || this.busy()),
+            hasNext: !(!this.canGoNext() || this.busy()),
+            previous: () => this.goToPreviousCandidate(),
+            next: () => this.goToNextCandidate()
+        };
+    });
+
+    readonly actions = computed<SubtopbarAction[]>(() => (this.editing() ? this.editActions() : this.readActions()));
+
+    private editActions(): SubtopbarAction[] {
+        return [
+            {
+                label: 'Annuler',
+                icon: 'pi pi-times',
+                severity: 'secondary',
+                outlined: true,
+                disabled: this.saving(),
+                command: () => this.cancelEdit()
+            },
+            {
+                label: 'Enregistrer',
+                primary: true,
+                icon: 'pi pi-save',
+                loading: this.saving(),
+                disabled: this.saving(),
+                command: () => this.saveEdit()
+            }
+        ];
+    }
+
+    private readActions(): SubtopbarAction[] {
+        return [
         {
             label: 'Liste',
             icon: 'pi pi-list',
@@ -564,23 +321,8 @@ export class CandidateDetail implements OnInit {
             command: () => this.goToList()
         },
         {
-            label: 'Précédent',
-            icon: 'pi pi-chevron-left',
-            severity: 'secondary',
-            disabled:
-                !this.canGoPrevious() || this.busy(),
-            command: () => this.goToPreviousCandidate()
-        },
-        {
-            label: 'Suivant',
-            icon: 'pi pi-chevron-right',
-            severity: 'secondary',
-            disabled:
-                !this.canGoNext() || this.busy(),
-            command: () => this.goToNextCandidate()
-        },
-        {
             label: 'Valider',
+            primary: true,
             icon: 'pi pi-check',
             severity: 'success',
             outlined: false,
@@ -604,8 +346,22 @@ export class CandidateDetail implements OnInit {
                 !this.canReject() ||
                 this.busy(),
             command: () => this.confirmReject()
-        }
-    ]);
+        },
+        ...(this.canManageCandidate
+            ? [
+                {
+                    label: 'Modifier',
+                    primary: true,
+                    icon: 'pi pi-pencil',
+                    severity: 'secondary' as const,
+                    outlined: true,
+                    disabled: !this.canEdit() || this.busy(),
+                    command: () => this.startEdit()
+                }
+            ]
+            : [])
+        ];
+    }
 
     ngOnInit(): void {
         this.route.paramMap
@@ -618,21 +374,6 @@ export class CandidateDetail implements OnInit {
                     this.candidateService
                         .getById(id, true)
                         .pipe(
-                            switchMap((candidate) =>
-                                forkJoin({
-                                    candidate: of(candidate),
-                                    labels:
-                                        this.academicReferenceService
-                                            .resolveCandidateLabels(
-                                                candidate
-                                            )
-                                            .pipe(
-                                                catchError(() =>
-                                                    of(null)
-                                                )
-                                            )
-                                })
-                            ),
                             catchError((error: unknown) => {
                                 this.loading.set(false);
                                 this.refreshing.set(false);
@@ -646,19 +387,24 @@ export class CandidateDetail implements OnInit {
                                 );
 
                                 return EMPTY;
-                            })
+                            }),
+                            // Le dossier et ses pièces s'affichent tout de suite ; les libellés
+                            // (faculté, filière, promotion, année) complètent la fiche à leur arrivée.
+                            tap((candidate) => {
+                                this.candidate.set(candidate);
+                                this.loading.set(false);
+                                this.refreshing.set(false);
+                                this.documentUrls.load(candidate.documents ?? []);
+                                this.prefetchAdjacentCandidates();
+                            }),
+                            switchMap((candidate) =>
+                                this.academicReferenceService.resolveCandidateLabels(candidate).pipe(catchError(() => of(null)))
+                            )
                         )
                 ),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe(({ candidate, labels }) => {
-                this.candidate.set(candidate);
-                this.academicLabels.set(labels);
-                this.loading.set(false);
-                this.refreshing.set(false);
-                this.resolveDocumentViewUrls(candidate);
-                this.prefetchAdjacentCandidates();
-            });
+            .subscribe((labels) => this.academicLabels.set(labels));
     }
 
     confirmValidate(): void {
@@ -734,112 +480,91 @@ export class CandidateDetail implements OnInit {
         this.rejectCandidate(candidate.id, reason);
     }
 
-    fullName(candidate: CandidateName): string {
-        return [
-            candidate.first_name,
-            candidate.middle_name,
-            candidate.last_name
-        ]
-            .filter(Boolean)
-            .join(' ');
+    startEdit(): void {
+        const candidate = this.candidate();
+        if (!candidate || !this.canEdit()) return;
+        patchCandidateForm(this.form, candidate);
+        this.choices.load(candidate.faculty_id, candidate.program_id);
+        enableCandidateForm(this.form);
+        this.editing.set(true);
     }
 
-    statusLabel(status: CandidatureStatus): string {
-        return formatCandidatureStatus(status);
+    cancelEdit(): void {
+        this.editing.set(false);
+        this.form.disable({ emitEvent: false });
     }
 
-    statusSeverity(
-        status: CandidatureStatus
-    ): CandidateStatusSeverity {
-        return candidateStatusSeverity(status);
-    }
+    saveEdit(): void {
+        const candidate = this.candidate();
+        if (!candidate || !this.canEdit() || this.saving()) return;
 
-    documentLabel(
-        document: CandidateDocument
-    ): string {
-        return formatCandidateDocumentType(
-            document.document_type
-        );
-    }
-
-    documentViewUrl(document: CandidateDocument): string {
-        return this.documentViewUrls()[document.id] ?? '';
-    }
-
-    documentKind(
-        document: CandidateDocument
-    ): 'image' | 'pdf' | 'unknown' {
-        return resolveCandidateDocumentKind(document);
-    }
-
-    openDocument(document: CandidateDocument): void {
-        const viewUrl = this.documentViewUrl(document);
-
-        if (
-            !viewUrl ||
-            isSignedUrlExpiredOrExpiring(viewUrl)
-        ) {
-            this.refreshDocumentViewUrl(document).subscribe(
-                (refreshedUrl) => {
-                    if (!refreshedUrl) {
-                        return;
-                    }
-
-                    this.previewDocument.set(document);
-                    this.previewVisible.set(true);
-                }
-            );
+        if (this.form.invalid) {
+            this.form.markAllAsTouched();
+            this.messageService.add({ severity: 'warn', summary: 'Formulaire incomplet', detail: invalidCandidateFields(this.form), life: 5000 });
             return;
         }
 
-        this.previewDocument.set(document);
-        this.previewVisible.set(true);
+        this.saving.set(true);
+        this.candidateService
+            .update(candidate.id, candidateUpdatePayload(this.form))
+            .subscribe({
+                next: (updated) => {
+                    this.saving.set(false);
+                    this.candidate.set(updated);
+                    this.cancelEdit();
+                    this.renameInNavigation(updated);
+                    this.showSuccess('Dossier du candidat mis à jour.');
+                    // Les libellés suivent ; ignorés si l'on a changé de candidat entre-temps.
+                    this.academicReferenceService
+                        .resolveCandidateLabels(updated)
+                        .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+                        .subscribe((labels) => {
+                            if (this.candidate()?.id === updated.id) this.academicLabels.set(labels);
+                        });
+                },
+                error: (error: unknown) => {
+                    this.saving.set(false);
+                    this.showError(this.errorDetail(error, 'Impossible d’enregistrer le dossier.'));
+                }
+            });
+    }
+
+    private renameInNavigation(candidate: CandidateResponse): void {
+        const state = this.navigationState();
+        if (!state) return;
+        this.detailNavigation.setContext({
+            ...state.context,
+            items: state.context.items.map((item) => (item.id === candidate.id ? { ...item, label: this.fullName(candidate) } : item))
+        });
+    }
+
+    fullName(candidate: CandidateName): string {
+        return candidateFullName(candidate);
+    }
+
+    openDocument(document: CandidateDocument): void {
+        this.documentUrls.fresh(document).subscribe((url) => {
+            if (!url) {
+                return;
+            }
+            this.previewDocument.set(document);
+            this.previewVisible.set(true);
+        });
     }
 
     onPhotoImageError(): void {
-        const photo = this.photoDocument();
-
+        const photo = photoDocument(this.candidate());
         if (!photo) {
             this.photoLoadFailed.set(true);
             return;
         }
-
-        const attempts =
-            this.documentViewUrlRefreshAttempts.get(photo.id) ??
-            0;
-
-        if (attempts >= this.maxDocumentViewUrlRefreshes) {
-            this.photoLoadFailed.set(true);
-            return;
-        }
-
-        this.refreshDocumentViewUrl(photo).subscribe((url) => {
-            if (!url) {
-                this.photoLoadFailed.set(true);
-            }
-        });
+        const previous = this.documentUrls.url(photo);
+        // Une URL renouvelée identique ne chargera pas mieux : la page affiche alors les initiales.
+        this.documentUrls.refresh(photo).subscribe((url) => this.photoLoadFailed.set(!url || url === previous));
     }
 
     onDocumentImageError(document: CandidateDocument): void {
-        this.refreshDocumentViewUrl(document).subscribe();
-    }
-
-    onPreviewVisibleChange(visible: boolean): void {
-        this.previewVisible.set(visible);
-
-        if (!visible) {
-            this.previewDocument.set(null);
-        }
-    }
-
-    displayValue(
-        value: string | number | null | undefined
-    ): string {
-        return value === null ||
-            value === undefined ||
-            value === ''
-            ? '-'
-            : String(value);
+        this.documentUrls.refresh(document).subscribe();
     }
 
     goToList(): void {
@@ -891,11 +616,11 @@ export class CandidateDetail implements OnInit {
     }
 
     private prepareCandidateLoad(id: string): void {
+        this.cancelEdit();
         this.requestedCandidateId.set(id);
         this.photoLoadFailed.set(false);
         this.academicLabels.set(null);
-        this.documentViewUrls.set({});
-        this.documentViewUrlRefreshAttempts.clear();
+        this.documentUrls.clear();
 
         const cached =
             this.candidateService.peekCandidate(id);
@@ -912,111 +637,6 @@ export class CandidateDetail implements OnInit {
 
         this.loading.set(!hasCurrentCandidate);
         this.refreshing.set(hasCurrentCandidate);
-    }
-
-    private resolveDocumentViewUrls(
-        candidate: CandidateResponse
-    ): void {
-        const documents = candidate.documents ?? [];
-
-        if (!documents.length) {
-            this.documentViewUrls.set({});
-            return;
-        }
-
-        forkJoin(
-            documents.map((document) =>
-                this.candidateService
-                    .resolveDocumentViewUrl(
-                        candidate.id,
-                        document
-                    )
-                    .pipe(
-                        map((url) => ({
-                            id: document.id,
-                            url
-                        })),
-                        catchError(() =>
-                            of({
-                                id: document.id,
-                                url: ''
-                            })
-                        )
-                    )
-            )
-        )
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((entries) => {
-                const urls = Object.fromEntries(
-                    entries.map(({ id, url }) => [id, url])
-                );
-
-                this.documentViewUrls.set(urls);
-
-                const photo = documents.find(
-                    (document) =>
-                        document.document_type === 'PHOTO'
-                );
-
-                if (photo && urls[photo.id]) {
-                    this.photoLoadFailed.set(false);
-                }
-            });
-    }
-
-    private refreshDocumentViewUrl(
-        document: CandidateDocument
-    ): Observable<string> {
-        const candidateId =
-            this.requestedCandidateId() ||
-            this.candidate()?.id;
-
-        if (!candidateId) {
-            return of('');
-        }
-
-        const attempts =
-            this.documentViewUrlRefreshAttempts.get(
-                document.id
-            ) ?? 0;
-
-        if (attempts >= this.maxDocumentViewUrlRefreshes) {
-            return of(
-                this.documentViewUrls()[document.id] ?? ''
-            );
-        }
-
-        this.documentViewUrlRefreshAttempts.set(
-            document.id,
-            attempts + 1
-        );
-
-        return this.candidateService
-            .resolveDocumentViewUrl(candidateId, document)
-            .pipe(
-                tap((url) => {
-                    this.documentViewUrls.update((current) => ({
-                        ...current,
-                        [document.id]: url
-                    }));
-
-                    if (
-                        document.document_type === 'PHOTO' &&
-                        url
-                    ) {
-                        this.photoLoadFailed.set(false);
-                    }
-                }),
-                catchError(() => of('')),
-                finalize(() => {
-                    if (
-                        document.document_type === 'PHOTO' &&
-                        !this.documentViewUrls()[document.id]
-                    ) {
-                        this.photoLoadFailed.set(true);
-                    }
-                })
-            );
     }
 
     private validateCandidate(id: string): void {
@@ -1300,6 +920,11 @@ export class CandidateDetail implements OnInit {
     private contextFacultyId(
         context: DetailNavigationContext
     ): string | undefined {
+        const scoped = this.facultyScope.scopedId();
+        if (scoped) {
+            return scoped;
+        }
+
         const facultyId =
             context.filters?.['facultyId'];
 
@@ -1339,7 +964,7 @@ export class CandidateDetail implements OnInit {
         fallback: string
     ): string {
         if (error instanceof HttpErrorResponse) {
-            return error.error?.detail ?? fallback;
+            return apiErrorMessage(error, fallback);
         }
 
         if (error instanceof Error) {

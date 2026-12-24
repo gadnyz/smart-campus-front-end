@@ -18,7 +18,21 @@ export interface RegisterRequest {
     username: string;
     email: string;
     profiles: string[];
-    faculty_id: null;
+    /** Faculté de rattachement, facultative : elle ancre les privilèges `:faculty` des profils sans rattachement propre. */
+    faculty_id?: string | null;
+}
+
+/**
+ * Le corps de `POST /auth/register`, construit au même endroit pour le formulaire de création et
+ * l'import : textes sans espaces autour, `profiles` en identifiants, faculté absente = `null`.
+ */
+export function toRegisterRequest(source: { username: string; email: string; profiles: readonly string[]; faculty_id?: string | null }): RegisterRequest {
+    return {
+        username: source.username.trim(),
+        email: source.email.trim(),
+        profiles: [...source.profiles],
+        faculty_id: source.faculty_id || null
+    };
 }
 
 export interface RegisterResponse {
@@ -27,6 +41,12 @@ export interface RegisterResponse {
     email: string;
     profiles: string[];
     created_at: string;
+}
+
+/** `PUT /users/me` : l'utilisateur ne modifie que son nom d'utilisateur et son email. */
+export interface UpdateOwnProfileRequest {
+    username: string;
+    email: string;
 }
 
 export interface UpdateUserRequest {

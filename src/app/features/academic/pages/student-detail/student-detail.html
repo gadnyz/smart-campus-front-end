@@ -1,6 +1,6 @@
 <p-toast />
 
-<app-content-subtopbar kicker="Academic" [title]="title()" [actions]="actions()" />
+<app-content-subtopbar kicker="Académique" [title]="title()" [actions]="actions()" [navigation]="navigation()" [maxVisible]="2" />
 
 @if (!student() && loading()) {
 <p-card>
@@ -161,24 +161,15 @@
             <div class="detail-grid">
                 <div class="detail-item">
                     <span>Faculté</span>
-                    @if (editing()) {
-                    <p-select formControlName="faculty_id" [options]="faculties()" optionLabel="label"
-                        optionValue="value" [filter]="true" appendTo="body" class="w-full" />
-                    } @else { <strong>{{ facultyLabel() }}</strong> }
+                    <strong>{{ facultyLabel() }}</strong>
                 </div>
                 <div class="detail-item">
                     <span>Programme</span>
-                    @if (editing()) {
-                    <p-select formControlName="program_id" [options]="programs()" optionLabel="label"
-                        optionValue="value" [filter]="true" [showClear]="true" appendTo="body" class="w-full" />
-                    } @else { <strong>{{ programLabel() }}</strong> }
+                    <strong>{{ programLabel() }}</strong>
                 </div>
                 <div class="detail-item">
                     <span>Niveau</span>
-                    @if (editing()) {
-                    <p-select formControlName="level_id" [options]="levels()" optionLabel="label" optionValue="value"
-                        [filter]="true" [showClear]="true" appendTo="body" class="w-full" />
-                    } @else { <strong>{{ levelLabel() }}</strong> }
+                    <strong>{{ levelLabel() }}</strong>
                 </div>
                 <div class="detail-item">
                     <span>Année académique</span>

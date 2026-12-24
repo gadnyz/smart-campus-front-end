@@ -1,4 +1,6 @@
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
+import { writeAuthorities } from '@/app/core/permissions/permission-scope';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,13 +20,13 @@ import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { catchError, of, switchMap } from 'rxjs';
 import { resolveAvatarUrl } from '@/app/shared/utils/avatar-url';
-import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { ContentSubtopbar, SubtopbarAction, SubtopbarNavigation } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import {
     DetailNavigationService,
     DetailNavigationState
 } from '@/app/shared/navigation/detail-navigation.service';
-import { AcademicPermission } from '../../permissions/permission.model';
 import { AcademicYear } from '../../models/academic-year.model';
 import { Course } from '../../models/course.model';
 import { CourseAssignment, CourseAssignmentType } from '../../models/course-assignment.model';
@@ -80,6 +82,7 @@ export class ProfessorDetailPage implements OnInit {
     private readonly courseService = inject(CourseService);
     private readonly academicYearService = inject(AcademicYearService);
     private readonly permissionService = inject(PermissionService);
+    private readonly facultyScope = inject(FacultyScopeService);
     private readonly confirmationService = inject(ConfirmationService);
     private readonly messageService = inject(MessageService);
     private readonly fb = inject(FormBuilder);
@@ -115,14 +118,13 @@ export class ProfessorDetailPage implements OnInit {
     readonly canGoNext = computed(() => this.navigationState()?.hasNext ?? false);
 
     readonly canAssign = computed(() =>
-        this.permissionService.hasAnyPermission([AcademicPermission.CourseAssignmentCreateAll])
+        this.permissionService.canWrite('academic:course-assignment:create')
     );
 
     readonly title = computed(() => {
         const professor = this.professor();
         const name = professor ? professorDisplayName(professor) : 'Professeur';
-        const position = this.navigationState()?.label;
-        return position ? `${name} (${position})` : name;
+        return name;
     });
 
     readonly displayName = computed(() => {
@@ -189,6 +191,8 @@ export class ProfessorDetailPage implements OnInit {
         this.photoFailed.set(true);
     }
 
+    readonly facultyLocked = computed(() => this.facultyScope.isFacultyScoped());
+
     readonly facultyOptions = computed(() =>
         this.faculties().map((faculty) => ({ label: faculty.name, value: faculty.id }))
     );
@@ -245,6 +249,21 @@ export class ProfessorDetailPage implements OnInit {
         assignment_type: [null as CourseAssignmentType | null, Validators.required]
     });
 
+    /** Précédent et Suivant dans la sous-barre, avec la position dans la liste. */
+    readonly navigation = computed<SubtopbarNavigation | null>(() => {
+        const state = this.navigationState();
+        if (!state) {
+            return null;
+        }
+        return {
+            position: state.label,
+            hasPrevious: !(!this.canGoPrevious() || this.loading()),
+            hasNext: !(!this.canGoNext() || this.loading()),
+            previous: () => this.goToPrevious(),
+            next: () => this.goToNext()
+        };
+    });
+
     readonly actions = computed<SubtopbarAction[]>(() => [
         {
             label: 'Liste',
@@ -254,24 +273,11 @@ export class ProfessorDetailPage implements OnInit {
             command: () => void this.router.navigate(['/academic/professors'])
         },
         {
-            label: 'Précédent',
-            icon: 'pi pi-chevron-left',
-            severity: 'secondary',
-            disabled: !this.canGoPrevious() || this.loading(),
-            command: () => this.goToPrevious()
-        },
-        {
-            label: 'Suivant',
-            icon: 'pi pi-chevron-right',
-            severity: 'secondary',
-            disabled: !this.canGoNext() || this.loading(),
-            command: () => this.goToNext()
-        },
-        {
             label: 'Modifier',
+            primary: true,
             icon: 'pi pi-pencil',
             command: () => this.openEdit(),
-            permissions: [AcademicPermission.ProfessorUpdateAll]
+            permissions: writeAuthorities('academic:professor:update')
         },
         {
             label: 'Supprimer',
@@ -279,7 +285,7 @@ export class ProfessorDetailPage implements OnInit {
             severity: 'danger',
             outlined: true,
             command: () => this.confirmDelete(),
-            permissions: [AcademicPermission.ProfessorDeleteAll]
+            permissions: writeAuthorities('academic:professor:delete')
         }
     ]);
 
@@ -291,9 +297,17 @@ export class ProfessorDetailPage implements OnInit {
         this.professorGradeService.getAll().subscribe({
             next: (grades) => this.grades.set(grades)
         });
-        this.facultyService.getAll().subscribe({
-            next: (faculties) => this.faculties.set(faculties)
-        });
+        const locked = this.facultyScope.scopedId();
+        if (locked) {
+            this.facultyService.getById(locked).subscribe({
+                next: (faculty) => this.faculties.set([faculty]),
+                error: () => this.faculties.set([])
+            });
+        } else {
+            this.facultyService.getAll().subscribe({
+                next: (faculties) => this.faculties.set(faculties)
+            });
+        }
 
         this.route.paramMap.subscribe((params) => {
             const id = params.get('id');
@@ -351,6 +365,11 @@ export class ProfessorDetailPage implements OnInit {
             phone: professor.phone ?? '',
             matricule: professor.matricule ?? ''
         });
+        if (this.facultyLocked()) {
+            this.professorForm.controls.faculty_id.disable({ emitEvent: false });
+        } else {
+            this.professorForm.controls.faculty_id.enable({ emitEvent: false });
+        }
         this.professorDialogVisible.set(true);
     }
 
@@ -396,7 +415,7 @@ export class ProfessorDetailPage implements OnInit {
                 },
                 error: (error: HttpErrorResponse) => {
                     this.saving.set(false);
-                    this.showError(error.error?.detail ?? 'Impossible de modifier le professeur.');
+                    this.showError(apiErrorMessage(error, 'Impossible de modifier le professeur.'));
                 }
             });
     }
@@ -486,7 +505,7 @@ export class ProfessorDetailPage implements OnInit {
             },
             error: (error: HttpErrorResponse) => {
                 this.savingAssignment.set(false);
-                this.showError(error.error?.detail ?? 'Impossible d’affecter ce cours.');
+                this.showError(apiErrorMessage(error, 'Impossible d’affecter ce cours.'));
             }
         });
     }
@@ -529,7 +548,7 @@ export class ProfessorDetailPage implements OnInit {
                 this.ensureCourses();
             },
             error: (error: HttpErrorResponse) =>
-                this.showError(error.error?.detail ?? 'Impossible de charger les cours.')
+                this.showError(apiErrorMessage(error, 'Impossible de charger les cours.'))
         });
     }
 
@@ -551,7 +570,7 @@ export class ProfessorDetailPage implements OnInit {
                 void this.router.navigate(['/academic/professors']);
             },
             error: (error: HttpErrorResponse) => {
-                this.showError(error.error?.detail ?? 'Impossible de supprimer ce professeur.');
+                this.showError(apiErrorMessage(error, 'Impossible de supprimer ce professeur.'));
             }
         });
     }
@@ -564,7 +583,10 @@ export class ProfessorDetailPage implements OnInit {
             return;
         }
 
-        this.professorService.getAll().subscribe({
+        const locked = this.facultyScope.scopedId();
+        const request$ = locked ? this.professorService.getByFaculty(locked) : this.professorService.getAll();
+
+        request$.subscribe({
             next: (professors) => {
                 const sorted = [...professors].sort((a, b) =>
                     professorDisplayName(a).localeCompare(professorDisplayName(b))

@@ -55,7 +55,7 @@ describe('StudentDetailPage', () => {
     };
 
     beforeEach(async () => {
-        studentService = jasmine.createSpyObj<StudentService>('StudentService', ['getById', 'update']);
+        studentService = jasmine.createSpyObj<StudentService>('StudentService', ['getDetail', 'update']);
         const catalog = jasmine.createSpyObj<AcademicCatalogService>('AcademicCatalogService', [
             'getFaculties',
             'getLevels',
@@ -63,7 +63,7 @@ describe('StudentDetailPage', () => {
             'getProgramsByFaculty'
         ]);
 
-        studentService.getById.and.returnValue(of(student));
+        studentService.getDetail.and.returnValue(of(student));
         studentService.update.and.returnValue(of({ ...student, nationality: 'Zambienne' }));
         catalog.getFaculties.and.returnValue(of([{ id: 'fac-1', code: 'FSI', name: 'Sciences informatiques' }]));
         catalog.getLevels.and.returnValue(of([{ id: 'lvl-1', code: 'L1', name: 'Licence 1' }]));
@@ -124,7 +124,8 @@ describe('StudentDetailPage', () => {
         expect(component.student()?.id).toBe('st-1');
         expect(component.displayName()).toBe('Lovelace Ada Byron');
         expect(component.editing()).toBeFalse();
-        expect(component.actions().map((action) => action.label)).toEqual(['Liste', 'Précédent', 'Suivant', 'Modifier']);
+        expect(component.actions().map((action) => action.label)).toEqual(['Liste', 'Modifier']);
+        expect(component.navigation()?.position).toBeTruthy();
     });
 
     it('should switch the same fields to editable inputs then back after save', () => {
@@ -133,19 +134,19 @@ describe('StudentDetailPage', () => {
         expect(component.actions().map((action) => action.label)).toEqual(['Annuler', 'Enregistrer']);
 
         component.form.patchValue({ nationality: 'Zambienne' });
-        studentService.getById.and.returnValue(of({ ...student, nationality: 'Zambienne' }));
+        studentService.getDetail.and.returnValue(of({ ...student, nationality: 'Zambienne' }));
         component.save();
 
         expect(studentService.update).toHaveBeenCalledWith(
             'st-1',
             jasmine.objectContaining({
                 nationality: 'Zambienne',
-                faculty_id: 'fac-1',
                 first_name: 'Ada',
                 last_name: 'Lovelace'
             })
         );
-        expect(studentService.getById).toHaveBeenCalledTimes(2);
+        expect(studentService.update.calls.mostRecent().args[1].faculty_id).toBeUndefined();
+        expect(studentService.getDetail).toHaveBeenCalledTimes(2);
         expect(component.editing()).toBeFalse();
         expect(component.student()?.nationality).toBe('Zambienne');
     });
@@ -159,8 +160,8 @@ describe('StudentDetailPage', () => {
     });
 
     it('should navigate to the next student in the list', () => {
-        const next = component.actions().find((action) => action.label === 'Suivant');
-        next?.command?.();
+        // Précédent et Suivant sont dans la navigation de la sous-barre.
+        component.navigation()?.next();
         expect(router.navigate).toHaveBeenCalledWith(['/academic/students', 'st-2']);
     });
 });

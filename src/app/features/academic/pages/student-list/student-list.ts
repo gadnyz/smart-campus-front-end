@@ -1,137 +1,190 @@
 import { CommonModule } from '@angular/common';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { PaginatorModule, PaginatorState } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
 import { Table, TableModule } from 'primeng/table';
+import { resetPageOnChange } from '@/app/shared/data-table/reset-page';
 import { ToastModule } from 'primeng/toast';
+import { map } from 'rxjs';
 import { DetailNavigationService } from '@/app/shared/navigation/detail-navigation.service';
-import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
-import { PagedResponse } from '../../models/academic-reference.model';
-import {
-    STUDENT_GENDER_OPTIONS,
-    Student,
-    StudentQuery,
-    formatStudentGender,
-    studentDisplayName,
-    studentMatchesQuery
-} from '../../models/student.model';
+import { ContentSubtopbar } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { BulkActions } from '@/app/shared/data-table/bulk-actions/bulk-actions';
+import { ColumnDef, cellText, defaultVisibleKeys, shownColumns } from '@/app/shared/data-table/column.model';
+import { DataFilter } from '@/app/shared/data-table/data-filter/data-filter';
+import { TableToolbar } from '@/app/shared/data-table/table-toolbar/table-toolbar';
+import { EMPTY_QUERY, TableQuery, applyQuery } from '@/app/shared/data-table/table-query';
+import { ProgramReference } from '../../models/academic-reference.model';
+import { STUDENT_GENDER_OPTIONS, Student, StudentQuery, formatStudentGender, studentDisplayName } from '../../models/student.model';
 import { AcademicCatalogService } from '../../services/academic-catalog.service';
+import { FacultyService } from '../../services/faculty.service';
 import { StudentService } from '../../services/student.service';
+import { FacultyScopeService } from '@/app/core/auth/services/faculty-scope.service';
+import { levelLabel, promotionLabel } from '../../utils/promotion-label';
 
+type Option = { label: string; value: string };
+
+/** Étudiants chargés en une fois pour la faculté, le programme ou la promotion choisis. */
+export const STUDENT_LOAD_LIMIT = 1000;
+
+/** La promotion d'un étudiant : « L1 Génie Logiciel ». */
+export function studentPromotion(student: Student): string {
+    return promotionLabel({ code: student.level_code, name: student.level_name }, student.program_name || student.program_code);
+}
+
+/** Ordre stable au chargement : nom affiché, puis matricule pour départager (l'API n'en garantit aucun). */
+export function compareStudents(a: Student, b: Student): number {
+    return studentDisplayName(a).localeCompare(studentDisplayName(b), 'fr', { sensitivity: 'base' }) || (a.matricule ?? '').localeCompare(b.matricule ?? '', 'fr');
+}
+
+/** Les colonnes de la liste, déclarées une fois : affichage, recherche, filtres, tri et export. */
+export const STUDENT_COLUMNS: ColumnDef<Student>[] = [
+    { key: 'name', label: 'Étudiant', type: 'text', value: (row) => studentDisplayName(row), searchable: true, hideable: false, exportWidth: 2 },
+    { key: 'matricule', label: 'Matricule', type: 'text', value: (row) => row.matricule, searchable: true },
+    // Promotion et faculté : déjà des listes de l'API au-dessus du tableau, pas reprises en filtre.
+    { key: 'promotion', label: 'Promotion', type: 'text', value: (row) => studentPromotion(row), searchable: true, apiKey: 'program_level_id', exportWidth: 2 },
+    { key: 'faculty', label: 'Faculté', type: 'text', value: (row) => row.faculty_name, apiKey: 'faculty_id', exportWidth: 2 },
+    { key: 'email', label: 'E-mail', type: 'text', value: (row) => row.email, exportWidth: 2 },
+    {
+        key: 'gender',
+        label: 'Genre',
+        type: 'enum',
+        value: (row) => row.gender,
+        options: STUDENT_GENDER_OPTIONS.map((option) => ({ label: option.label, value: option.value })),
+        visible: false
+    },
+    { key: 'nationality', label: 'Nationalité', type: 'text', value: (row) => row.nationality, visible: false },
+    { key: 'phone', label: 'Téléphone', type: 'text', value: (row) => row.phone, visible: false }
+];
+
+/**
+ * Liste des étudiants, pilote du composant de recherche (fonctionnement mixte) :
+ *
+ * - la faculté, le programme et la promotion sont des filtres de l'API (`GET /students`) ;
+ * - la recherche (nom, matricule, promotion), les filtres avancés, le tri et la pagination se
+ *   font dans le navigateur, sur les étudiants chargés pour ce périmètre.
+ *
+ * Imprimer et exporter reprennent exactement les lignes filtrées et triées, ou les seules lignes
+ * cochées. L'API ne crée ni ne supprime d'étudiant (ils naissent de l'admission) : pas d'import,
+ * de duplication ni d'action groupée, les cases servent à choisir les lignes à imprimer.
+ */
 @Component({
     selector: 'app-student-list',
     standalone: true,
-    imports: [
-        CommonModule,
-        FormsModule,
-        ButtonModule,
-        CardModule,
-        IconFieldModule,
-        InputIconModule,
-        InputTextModule,
-        PaginatorModule,
-        SelectModule,
-        TableModule,
-        ToastModule,
-        ContentSubtopbar
-    ],
+    imports: [CommonModule, FormsModule, ButtonModule, CardModule, SelectModule, TableModule, ToastModule, BulkActions, ContentSubtopbar, DataFilter, TableToolbar],
     templateUrl: './student-list.html',
     styleUrl: './student-list.scss',
-    providers: [MessageService]
+    providers: [MessageService],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudentListPage implements OnInit {
     private readonly studentService = inject(StudentService);
     private readonly catalog = inject(AcademicCatalogService);
+    private readonly facultyService = inject(FacultyService);
     private readonly messageService = inject(MessageService);
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
     private readonly detailNavigation = inject(DetailNavigationService);
+    private readonly facultyScope = inject(FacultyScopeService);
     private readonly navigationScope = 'academic.students';
 
+    readonly columns = STUDENT_COLUMNS;
+    /** Colonnes affichées, choisies avec la barre d'outils ; aussi celles imprimées. */
+    readonly visibleKeys = signal<string[]>(defaultVisibleKeys(STUDENT_COLUMNS));
+    readonly shownList = computed(() => shownColumns(this.columns, this.visibleKeys()));
+    readonly cellText = cellText;
     readonly loading = signal(false);
     readonly loadingCatalog = signal(false);
-    readonly advancedOpen = signal(false);
     readonly students = signal<Student[]>([]);
-    readonly page = signal(0);
-    readonly size = signal(10);
+    /** Total annoncé par l'API pour le périmètre : au-delà de la limite, tous ne sont pas chargés. */
     readonly totalElements = signal(0);
+    readonly query = signal<TableQuery>(EMPTY_QUERY);
+    /** Les lignes affichées, imprimées et exportées. */
+    readonly visibleStudents = computed(() => applyQuery(this.students(), this.columns, this.query()));
+    /** Étudiants cochés ; vidé quand la recherche, les filtres ou le périmètre changent. */
+    readonly selected = signal<Student[]>([]);
+    /** Lignes imprimées et exportées : les cochées s'il y en a, dans l'ordre affiché (pas celui des clics). */
+    readonly printedRows = computed(() => {
+        const ids = new Set(this.selected().map((student) => student.id));
+        return ids.size ? this.visibleStudents().filter((student) => ids.has(student.id)) : this.visibleStudents();
+    });
+    readonly printSelection = computed(() => (this.selected().length ? { count: this.printedRows().length, total: this.visibleStudents().length } : null));
+    readonly truncated = computed(() => this.totalElements() > this.students().length);
 
-    readonly genderFilter = signal<Student['gender'] | null>(null);
     readonly facultyFilter = signal<string | null>(null);
     readonly programFilter = signal<string | null>(null);
-    readonly levelFilter = signal<string | null>(null);
-    readonly nationalityFilter = signal('');
-    readonly matriculeFilter = signal('');
+    readonly programLevelFilter = signal<string | null>(null);
 
-    readonly genderOptions = STUDENT_GENDER_OPTIONS;
-    readonly faculties = signal<{ label: string; value: string }[]>([]);
-    readonly programs = signal<{ label: string; value: string }[]>([]);
-    readonly levels = signal<{ label: string; value: string }[]>([]);
+    readonly faculties = signal<Option[]>([]);
+    private readonly programRefs = signal<ProgramReference[]>([]);
+    readonly programs = computed<Option[]>(() => this.programRefs().map((program) => ({ label: program.name, value: program.id })));
+    /** Promotions du programme choisi : le filtre de l'API porte sur la promotion, pas sur le niveau seul. */
+    readonly programLevels = computed<Option[]>(() => {
+        const program = this.programRefs().find((item) => item.id === this.programFilter());
+        return (program?.levels ?? []).filter((item) => !!item.id).map((item) => ({ label: levelLabel(item.level), value: item.id as string }));
+    });
+    readonly facultyLocked = computed(() => this.facultyScope.isScopedFor('academic:student:read'));
+    readonly subtitle = computed(() => {
+        const faculty = this.faculties().find((item) => item.value === this.facultyFilter())?.label;
+        const program = this.programs().find((item) => item.value === this.programFilter())?.label;
+        const level = this.programLevels().find((item) => item.value === this.programLevelFilter())?.label;
+        return [faculty, level && program ? `${level} ${program}` : program].filter(Boolean).join(' · ') || undefined;
+    });
 
-    readonly actions = computed<SubtopbarAction[]>(() => [
-        {
-            label: 'Recherche avancée',
-            icon: this.advancedOpen() ? 'pi pi-filter-slash' : 'pi pi-filter',
-            severity: 'secondary',
-            outlined: true,
-            command: () => this.advancedOpen.update((open) => !open)
-        },
-        {
-            label: 'Actualiser',
-            icon: 'pi pi-refresh',
-            severity: 'secondary',
-            outlined: true,
-            loading: this.loading(),
-            disabled: this.loading(),
-            command: () => this.loadStudents(this.page())
-        }
-    ]);
+    private readonly table = viewChild(Table);
+
+    constructor() {
+        resetPageOnChange(this.query, this.table);
+        // Fiche précédente / suivante : dans l'ordre affiché, filtres compris.
+        effect(() => this.registerNavigation(this.visibleStudents()));
+        // Une ligne cochée ne doit jamais être cachée par un filtre.
+        effect(() => {
+            this.query();
+            untracked(() => this.selected.set([]));
+        });
+    }
 
     ngOnInit(): void {
         this.applyQueryFilters();
+        const locked = this.facultyScope.scopedIdFor('academic:student:read');
+        if (locked) {
+            this.facultyFilter.set(locked);
+        } else if (!this.facultyFilter() && this.facultyScope.workingFacultyId()) {
+            // Portée all : on reprend la dernière faculté choisie.
+            this.facultyFilter.set(this.facultyScope.workingFacultyId());
+        }
         this.loadCatalog();
-        this.loadStudents(0);
+        this.loadStudents();
     }
 
     onFacultyChange(facultyId: string | null): void {
+        this.facultyScope.rememberFaculty(facultyId);
         this.facultyFilter.set(facultyId);
         this.programFilter.set(null);
+        this.programLevelFilter.set(null);
         this.loadPrograms(facultyId);
-        this.applySearch(0);
+        this.reload();
     }
 
-    onPageChange(event: PaginatorState): void {
-        this.size.set(event.rows ?? this.size());
-        this.loadStudents(event.page ?? 0);
+    onProgramChange(programId: string | null): void {
+        this.programFilter.set(programId);
+        this.programLevelFilter.set(null);
+        this.reload();
     }
 
-    onGlobalFilter(table: Table, event: Event): void {
-        table.filterGlobal((event.target as HTMLInputElement).value ?? '', 'contains');
+    onProgramLevelChange(programLevelId: string | null): void {
+        this.programLevelFilter.set(programLevelId);
+        this.reload();
     }
 
-    applySearch(page = 0): void {
+    reload(): void {
         this.syncQueryParams();
-        this.loadStudents(page);
-    }
-
-    resetSearch(): void {
-        this.genderFilter.set(null);
-        this.facultyFilter.set(null);
-        this.programFilter.set(null);
-        this.levelFilter.set(null);
-        this.nationalityFilter.set('');
-        this.matriculeFilter.set('');
-        this.programs.set([]);
-        this.applySearch(0);
+        this.loadStudents();
     }
 
     openDetail(student: Student): void {
@@ -146,62 +199,52 @@ export class StudentListPage implements OnInit {
         return formatStudentGender(student.gender);
     }
 
-    private currentQuery(): StudentQuery {
+    promotion(student: Student): string {
+        return studentPromotion(student);
+    }
+
+    /** La colonne est-elle affichée ? */
+    shown(key: string): boolean {
+        return this.visibleKeys().includes(key);
+    }
+
+    private scopeQuery(): StudentQuery {
         return {
-            page: this.page(),
-            size: this.size(),
-            gender: this.genderFilter(),
-            facultyId: this.facultyFilter(),
+            page: 0,
+            size: STUDENT_LOAD_LIMIT,
+            facultyId: this.facultyScope.scopedIdFor('academic:student:read') ?? this.facultyFilter(),
             programId: this.programFilter(),
-            levelId: this.levelFilter(),
-            nationality: this.nationalityFilter().trim() || null,
-            matricule: this.matriculeFilter().trim() || null
+            programLevelId: this.programLevelFilter(),
+            search: null
         };
     }
 
-    private loadStudents(page: number): void {
+    private loadStudents(): void {
         this.loading.set(true);
-        const query = { ...this.currentQuery(), page };
-
-        this.studentService.getAll(query).subscribe({
+        this.studentService.getAll(this.scopeQuery()).subscribe({
             next: (response) => {
-                const filtered = this.applyClientFilters(response.content, query);
-                const paged: PagedResponse<Student> = {
-                    ...response,
-                    content: filtered,
-                    page: response.page,
-                    total_elements:
-                        filtered.length === response.content.length
-                            ? response.total_elements
-                            : filtered.length
-                };
-                this.students.set(paged.content);
-                this.page.set(paged.page);
-                this.size.set(paged.size);
-                this.totalElements.set(paged.total_elements);
-                this.registerNavigation(paged);
+                this.students.set([...response.content].sort(compareStudents));
+                this.selected.set([]);
+                this.totalElements.set(response.total_elements);
                 this.loading.set(false);
             },
             error: (error: unknown) => {
                 this.students.set([]);
+                this.selected.set([]);
                 this.totalElements.set(0);
                 this.loading.set(false);
-                this.showError(this.errorDetail(error, 'Impossible de charger les étudiants.'));
+                this.showError(error instanceof HttpErrorResponse ? apiErrorMessage(error, 'Impossible de charger les étudiants.') : 'Impossible de charger les étudiants.');
             }
         });
     }
 
-    private applyClientFilters(students: Student[], query: StudentQuery): Student[] {
-        return students.filter((student) => studentMatchesQuery(student, { ...query, page: undefined, size: undefined }));
-    }
-
     private loadCatalog(): void {
+        const locked = this.facultyScope.scopedIdFor('academic:student:read');
         this.loadingCatalog.set(true);
-        this.catalog.getFaculties().subscribe({
+        const faculties$ = locked ? this.facultyService.getById(locked).pipe(map((faculty) => [faculty])) : this.catalog.getFaculties();
+        faculties$.subscribe({
             next: (faculties) => {
-                this.faculties.set(
-                    faculties.map((faculty) => ({ label: `${faculty.code} — ${faculty.name}`, value: faculty.id }))
-                );
+                this.faculties.set(faculties.map((faculty) => ({ label: faculty.name, value: faculty.id })));
                 this.loadingCatalog.set(false);
             },
             error: () => {
@@ -209,97 +252,47 @@ export class StudentListPage implements OnInit {
                 this.loadingCatalog.set(false);
             }
         });
-        this.catalog.getLevels().subscribe({
-            next: (levels) =>
-                this.levels.set(levels.map((level) => ({ label: `${level.code} — ${level.name}`, value: level.id }))),
-            error: () => this.levels.set([])
-        });
         this.loadPrograms(this.facultyFilter());
     }
 
     private loadPrograms(facultyId: string | null): void {
         const request$ = facultyId ? this.catalog.getProgramsByFaculty(facultyId) : this.catalog.getPrograms();
         request$.subscribe({
-            next: (programs) =>
-                this.programs.set(
-                    programs.map((program) => ({
-                        label: program.code ? `${program.code} — ${program.name}` : program.name,
-                        value: program.id
-                    }))
-                ),
-            error: () => this.programs.set([])
+            next: (programs) => this.programRefs.set(programs),
+            error: () => this.programRefs.set([])
         });
     }
 
     private applyQueryFilters(): void {
         const params = this.route.snapshot.queryParamMap;
-        const gender = params.get('gender');
-        if (gender === 'MALE' || gender === 'FEMALE' || gender === 'OTHER') {
-            this.genderFilter.set(gender);
-            this.advancedOpen.set(true);
-        }
-
         this.facultyFilter.set(params.get('facultyId') || null);
         this.programFilter.set(params.get('programId') || null);
-        this.levelFilter.set(params.get('levelId') || null);
-        this.nationalityFilter.set(params.get('nationality') ?? '');
-        this.matriculeFilter.set(params.get('matricule') ?? '');
-
-        if (
-            this.facultyFilter() ||
-            this.programFilter() ||
-            this.levelFilter() ||
-            this.nationalityFilter() ||
-            this.matriculeFilter()
-        ) {
-            this.advancedOpen.set(true);
+        this.programLevelFilter.set(params.get('programLevelId') || null);
+        const search = params.get('search') ?? '';
+        if (search) {
+            this.query.set({ ...EMPTY_QUERY, search });
         }
     }
 
     private syncQueryParams(): void {
         void this.router.navigate([], {
             relativeTo: this.route,
-            queryParams: {
-                gender: this.genderFilter(),
-                facultyId: this.facultyFilter(),
-                programId: this.programFilter(),
-                levelId: this.levelFilter(),
-                nationality: this.nationalityFilter().trim() || null,
-                matricule: this.matriculeFilter().trim() || null
-            },
+            queryParams: { facultyId: this.facultyFilter(), programId: this.programFilter(), programLevelId: this.programLevelFilter() },
             queryParamsHandling: 'merge'
         });
     }
 
-    private registerNavigation(response: PagedResponse<Student>): void {
+    private registerNavigation(students: readonly Student[]): void {
         this.detailNavigation.setContext({
             scope: this.navigationScope,
             listRoute: ['/academic/students'],
-            page: response.page,
-            size: response.size,
-            totalElements: response.total_elements,
-            totalPages: response.total_pages,
-            items: response.content.map((student) => ({
-                id: student.id,
-                label: studentDisplayName(student)
-            })),
-            filters: {
-                gender: this.genderFilter(),
-                facultyId: this.facultyFilter(),
-                programId: this.programFilter(),
-                levelId: this.levelFilter(),
-                nationality: this.nationalityFilter(),
-                matricule: this.matriculeFilter()
-            }
+            page: 0,
+            size: Math.max(students.length, 1),
+            totalElements: students.length,
+            totalPages: 1,
+            items: students.map((student) => ({ id: student.id, label: studentDisplayName(student) })),
+            filters: { facultyId: this.facultyFilter(), programId: this.programFilter(), programLevelId: this.programLevelFilter() }
         });
-    }
-
-    private errorDetail(error: unknown, fallback: string): string {
-        if (error instanceof HttpErrorResponse) {
-            return error.error?.detail ?? fallback;
-        }
-
-        return fallback;
     }
 
     private showError(detail: string): void {

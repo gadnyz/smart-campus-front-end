@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@/app/core/permissions/permission.guard';
-import { AcademicPermission } from './permissions/permission.model';
+import { AcademicManage, AcademicPermission } from './permissions/permission.model';
 import { AcademicHomeRedirect } from './pages/academic-home-redirect/academic-home-redirect';
 import { FacultyListPage } from './pages/faculty-list/faculty-list';
 import { FacultyDetailPage } from './pages/faculty-detail/faculty-detail';
@@ -13,8 +13,14 @@ import { ProfessorDetailPage } from './pages/professor-detail/professor-detail';
 import { StudentListPage } from './pages/student-list/student-list';
 import { StudentDetailPage } from './pages/student-detail/student-detail';
 import { MyCoursesPage } from './pages/my-courses/my-courses';
+import { StudentCoursesPage } from './pages/student-courses/student-courses';
+import { StudentCourseDetailPage } from './pages/student-course-detail/student-course-detail';
 
 
+/**
+ * Écrans de gestion : une écriture sur la ressource à une portée de gestion (promotion, programme,
+ * faculté, tout) ou la lecture de tout (`AcademicManage`). Les écrans personnels restent en `:own`.
+ */
 export default [
     {
         path: 'my-faculty',
@@ -30,7 +36,8 @@ export default [
         component: FacultyListPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.FacultyReadAll]
+            permissions: AcademicManage.Faculty,
+            mode: 'any'
         }
     },
     {
@@ -38,7 +45,7 @@ export default [
         component: FacultyDetailPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.FacultyReadAll, AcademicPermission.FacultyReadOwn],
+            permissions: [...AcademicManage.Faculty, AcademicPermission.FacultyReadOwn],
             mode: 'any'
         }
     },
@@ -47,7 +54,7 @@ export default [
         component: CourseUnitListPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.CourseUnitReadAll, AcademicPermission.FacultyReadOwn],
+            permissions: AcademicManage.CourseUnit,
             mode: 'any'
         }
     },
@@ -56,7 +63,7 @@ export default [
         component: CourseUnitDetailPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.CourseUnitReadAll, AcademicPermission.FacultyReadOwn],
+            permissions: AcademicManage.CourseUnit,
             mode: 'any'
         }
     },
@@ -65,7 +72,7 @@ export default [
         component: CourseListPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.CourseReadAll, AcademicPermission.CourseReadOwn],
+            permissions: AcademicManage.Course,
             mode: 'any'
         }
     },
@@ -74,8 +81,27 @@ export default [
         component: CourseDetailPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.CourseReadAll, AcademicPermission.CourseReadOwn],
+            permissions: [...AcademicManage.Course, AcademicPermission.CourseReadOwn, AcademicPermission.ProfessorReadOwn],
             mode: 'any'
+        }
+    },
+    {
+        // Les cours de la promotion de l'étudiant connecté.
+        path: 'my-studies',
+        component: StudentCoursesPage,
+        canActivate: [permissionGuard],
+        data: {
+            permissions: [AcademicPermission.StudentReadOwn, AcademicPermission.CourseReadPromotion],
+            mode: 'all'
+        }
+    },
+    {
+        path: 'my-studies/:id',
+        component: StudentCourseDetailPage,
+        canActivate: [permissionGuard],
+        data: {
+            permissions: [AcademicPermission.StudentReadOwn, AcademicPermission.CourseReadPromotion],
+            mode: 'all'
         }
     },
     {
@@ -92,7 +118,10 @@ export default [
         component: ProfessorListPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.ProfessorReadAll]
+            permissions: AcademicManage.Professor,
+            mode: 'any',
+            // Le back refuse les professeurs aux étudiants, malgré leur droit `professor:read:faculty`.
+            hiddenWhenPermissions: [AcademicPermission.StudentReadOwn]
         }
     },
     {
@@ -100,8 +129,10 @@ export default [
         component: ProfessorDetailPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.ProfessorReadAll, AcademicPermission.ProfessorReadOwn],
-            mode: 'any'
+            permissions: [...AcademicManage.Professor, AcademicPermission.ProfessorReadOwn],
+            mode: 'any',
+            // Le back refuse les professeurs aux étudiants, malgré leur droit `professor:read:faculty`.
+            hiddenWhenPermissions: [AcademicPermission.StudentReadOwn]
         }
     },
     {
@@ -109,7 +140,8 @@ export default [
         component: StudentListPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.StudentReadAll]
+            permissions: AcademicManage.Student,
+            mode: 'any'
         }
     },
     {
@@ -117,7 +149,8 @@ export default [
         component: StudentDetailPage,
         canActivate: [permissionGuard],
         data: {
-            permissions: [AcademicPermission.StudentReadAll]
+            permissions: AcademicManage.Student,
+            mode: 'any'
         }
     },
     { path: '', component: AcademicHomeRedirect }

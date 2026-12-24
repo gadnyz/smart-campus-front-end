@@ -1,12 +1,12 @@
 import { AppFeature } from '@/app/core/modules/app-feature.model';
-import { AcademicPermission } from './permissions/permission.model';
+import { AcademicManage, AcademicPermission } from './permissions/permission.model';
 import { academicDashboardWidgets } from './dashboard/dashboard.widgets';
 
 
 
 export const academicFeature: AppFeature = {
     key: 'Academique',
-    label: 'Academique',
+    label: 'Académique',
     order: 15,
     route: {
         path: 'academic',
@@ -14,7 +14,7 @@ export const academicFeature: AppFeature = {
     },
     menu: [
         {
-            label: 'Academique',
+            label: 'Académique',
             order: 15,
             items: [
                 {
@@ -22,21 +22,23 @@ export const academicFeature: AppFeature = {
                     icon: 'pi pi-fw pi-building',
                     routerLink: ['/academic/my-faculty'],
                     permissions: [AcademicPermission.FacultyReadOwn],
-                    hiddenWhenPermissions: [AcademicPermission.FacultyReadAll],
+                    hiddenWhenPermissions: AcademicManage.Faculty,
+                    hiddenWhenMode: 'any',
                     order: 5
                 },
                 {
                     label: 'Facultés',
                     icon: 'pi pi-fw pi-building',
                     routerLink: ['/academic/faculties'],
-                    permissions: [AcademicPermission.FacultyReadAll],
+                    permissions: AcademicManage.Faculty,
+                    mode: 'any',
                     order: 10
                 },
                 {
                     label: 'Unités d’enseignement',
                     icon: 'pi pi-fw pi-th-large',
                     routerLink: ['/academic/course-units'],
-                    permissions: [AcademicPermission.CourseUnitReadAll, AcademicPermission.FacultyReadOwn],
+                    permissions: AcademicManage.CourseUnit,
                     mode: 'any',
                     order: 15
                 },
@@ -44,7 +46,7 @@ export const academicFeature: AppFeature = {
                     label: 'Cours',
                     icon: 'pi pi-fw pi-book',
                     routerLink: ['/academic/courses'],
-                    permissions: [AcademicPermission.CourseReadAll, AcademicPermission.CourseReadOwn],
+                    permissions: AcademicManage.Course,
                     mode: 'any',
                     order: 20
                 },
@@ -54,21 +56,37 @@ export const academicFeature: AppFeature = {
                     routerLink: ['/academic/my-courses'],
                     permissions: [AcademicPermission.CourseReadOwn, AcademicPermission.ProfessorReadOwn],
                     mode: 'any',
-                    hiddenWhenPermissions: [AcademicPermission.CourseReadAll],
+                    hiddenWhenPermissions: AcademicManage.Course,
+                    hiddenWhenMode: 'any',
                     order: 25
+                },
+                {
+                    // Étudiant : les cours de sa promotion, par UE.
+                    label: 'Mes cours',
+                    icon: 'pi pi-fw pi-book',
+                    routerLink: ['/academic/my-studies'],
+                    permissions: [AcademicPermission.StudentReadOwn, AcademicPermission.CourseReadPromotion],
+                    mode: 'all',
+                    hiddenWhenPermissions: [...AcademicManage.Course, AcademicPermission.CourseReadOwn, AcademicPermission.ProfessorReadOwn],
+                    hiddenWhenMode: 'any',
+                    order: 26
                 },
                 {
                     label: 'Professeurs',
                     icon: 'pi pi-fw pi-users',
                     routerLink: ['/academic/professors'],
-                    permissions: [AcademicPermission.ProfessorReadAll],
+                    permissions: AcademicManage.Professor,
+                    mode: 'any',
+                    // Le back refuse les professeurs aux étudiants, malgré leur droit `professor:read:faculty`.
+                    hiddenWhenPermissions: [AcademicPermission.StudentReadOwn],
                     order: 30
                 },
                 {
                     label: 'Étudiants',
                     icon: 'pi pi-fw pi-id-card',
                     routerLink: ['/academic/students'],
-                    permissions: [AcademicPermission.StudentReadAll],
+                    permissions: AcademicManage.Student,
+                    mode: 'any',
                     order: 40
                 }
             ]
@@ -76,14 +94,14 @@ export const academicFeature: AppFeature = {
     ],
     settingsTab: {
         key: 'academic',
-        label: 'Academic',
+        label: 'Académique',
         order: 25,
         routerLink: ['/settings/academic/years'],
         permissions: [
-            AcademicPermission.AcademicYearReadAll,
-            AcademicPermission.SemesterReadAll,
-            AcademicPermission.LevelReadAll,
-            AcademicPermission.ProfessorGradeReadAll
+            AcademicPermission.AcademicYearUpdateAll,
+            AcademicPermission.SemesterUpdateAll,
+            AcademicPermission.LevelUpdateAll,
+            AcademicPermission.ProfessorGradeUpdateAll
         ],
         mode: 'any',
         items: [
@@ -91,28 +109,28 @@ export const academicFeature: AppFeature = {
                 label: 'Années académiques',
                 icon: 'pi pi-calendar',
                 routerLink: ['/settings/academic/years'],
-                permissions: [AcademicPermission.AcademicYearReadAll],
+                permissions: [AcademicPermission.AcademicYearUpdateAll],
                 order: 10
             },
             {
                 label: 'Semestres',
                 icon: 'pi pi-clock',
                 routerLink: ['/settings/academic/semesters'],
-                permissions: [AcademicPermission.SemesterReadAll],
+                permissions: [AcademicPermission.SemesterUpdateAll],
                 order: 20
             },
             {
                 label: 'Niveaux',
                 icon: 'pi pi-sort-alt',
                 routerLink: ['/settings/academic/levels'],
-                permissions: [AcademicPermission.LevelReadAll],
+                permissions: [AcademicPermission.LevelUpdateAll],
                 order: 30
             },
             {
                 label: 'Grades professeurs',
                 icon: 'pi pi-star',
                 routerLink: ['/settings/academic/professor-grades'],
-                permissions: [AcademicPermission.ProfessorGradeReadAll],
+                permissions: [AcademicPermission.ProfessorGradeUpdateAll],
                 order: 40
             }
         ]

@@ -16,9 +16,6 @@ describe('StudentService', () => {
         program_name: 'Génie Logiciel',
         level_code: 'L1'
     };
-    const primaryUrl = `${environment.apiBaseUrl}/api/v1/students/course/course-1?page=0&size=100`;
-    const fallbackUrl = `${environment.apiBaseUrl}/api/v1/courses/course-1/students?page=0&size=100`;
-
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [provideHttpClient(), provideHttpClientTesting()]
@@ -31,64 +28,29 @@ describe('StudentService', () => {
         httpTesting.verify();
     });
 
-    it('should list students enrolled in a course', () => {
-        let result: Student[] | undefined;
-        service.getByCourse('course-1').subscribe((students) => (result = students));
-
-        const request = httpTesting.expectOne(primaryUrl);
-        expect(request.request.method).toBe('GET');
-        request.flush([student]);
-        expect(result?.[0].matricule).toBe('FST-001');
-    });
-
-    it('should unwrap a paged enrollment payload', () => {
-        let result: Student[] | undefined;
-        service.getByCourse('course-1').subscribe((students) => (result = students));
-
-        httpTesting.expectOne(primaryUrl).flush({ content: [student] });
-        expect(result?.[0].id).toBe('st-1');
-    });
-
-    it('should fall back to the course students endpoint', () => {
-        let result: Student[] | undefined;
-        service.getByCourse('course-1').subscribe((students) => (result = students));
-
-        httpTesting.expectOne(primaryUrl).flush({ detail: 'Not found' }, { status: 404, statusText: 'Not Found' });
-        httpTesting.expectOne(fallbackUrl).flush([student]);
-        expect(result?.[0].id).toBe('st-1');
-    });
-
-    it('should return an empty list when both enrollment endpoints are missing', () => {
-        let result: Student[] | undefined;
-        service.getByCourse('course-1').subscribe((students) => (result = students));
-
-        httpTesting.expectOne(primaryUrl).flush({ detail: 'Not found' }, { status: 404, statusText: 'Not Found' });
-        httpTesting.expectOne(fallbackUrl).flush({ detail: 'Not found' }, { status: 404, statusText: 'Not Found' });
-        expect(result).toEqual([]);
-    });
-
-    it('should list students with snake_case filters', () => {
+    it('should list students with the filters of the API only, in snake_case', () => {
         let total = 0;
         service
-            .getAll({ page: 0, size: 10, gender: 'MALE', facultyId: 'fac-1', nationality: 'Zambienne' })
+            .getAll({ page: 1, size: 10, facultyId: 'fac-1', programId: 'p-1', programLevelId: 'pl-1', search: ' Lov ' })
             .subscribe((response) => (total = response.total_elements));
 
-        const request = httpTesting.expectOne(
-            (httpRequest) =>
-                httpRequest.method === 'GET' &&
-                httpRequest.url === `${environment.apiBaseUrl}/api/v1/students` &&
-                httpRequest.params.get('gender') === 'MALE' &&
-                httpRequest.params.get('faculty_id') === 'fac-1' &&
-                httpRequest.params.get('nationality') === 'Zambienne'
-        );
-        request.flush({
-            content: [student],
-            page: 0,
-            size: 10,
-            total_elements: 1,
-            total_pages: 1
-        });
-        expect(total).toBe(1);
+        const request = httpTesting.expectOne((httpRequest) => httpRequest.url === `${environment.apiBaseUrl}/api/v1/students`);
+        expect(request.request.params.keys().sort()).toEqual(['faculty_id', 'page', 'program_id', 'program_level_id', 'search', 'size']);
+        expect(request.request.params.get('program_level_id')).toBe('pl-1');
+        expect(request.request.params.get('search')).toBe('Lov');
+        request.flush({ content: [student], page: 1, size: 10, total_elements: 11, total_pages: 2 });
+        expect(total).toBe(11);
+    });
+
+    it('should list the students of a promotion', () => {
+        let names: (string | undefined)[] = [];
+        service.getByProgramLevel('pl-1').subscribe((page) => (names = page.content.map((item) => item.last_name)));
+
+        const request = httpTesting.expectOne((httpRequest) => httpRequest.url === `${environment.apiBaseUrl}/api/v1/students`);
+        expect(request.request.params.get('program_level_id')).toBe('pl-1');
+        expect(request.request.params.get('size')).toBe('100');
+        request.flush({ content: [{ ...student, program_level_id: 'pl-1', level_name: 'Licence 1' }], page: 0, size: 100, total_elements: 1, total_pages: 1 });
+        expect(names).toEqual(['Lovelace']);
     });
 
     it('should load a student by id', () => {
@@ -116,5 +78,38 @@ describe('StudentService', () => {
         expect(request.request.body.nationality).toBe('Zambienne');
         request.flush({ ...student, nationality: 'Zambienne' });
         expect(result?.nationality).toBe('Zambienne');
+    });
+
+    it('should complete the detail with the enrollment of the listing and the year label', () => {
+        let result: Student | undefined;
+        service.getDetail('st-1').subscribe((value) => (result = value));
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/v1/students/st-1`).flush({ id: 'st-1', matricule: 'FSI/2027/0002', last_name: 'KABONGO' });
+        const listing = httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/students`);
+        expect(listing.request.params.get('search')).toBe('FSI/2027/0002');
+        listing.flush({
+            content: [
+                { id: 'other', faculty_name: 'Autre' },
+                { id: 'st-1', faculty_id: 'fac-1', faculty_name: 'FSI', program_id: 'p-1', program_name: 'Tronc commun', program_level_id: 'pl-1', level_name: 'Licence 1', academic_year_id: 'y-1' }
+            ],
+            page: 0, size: 50, total_elements: 2, total_pages: 1
+        });
+        httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/academic-years`).flush({ content: [{ id: 'y-1', label: '2026-2027' }] });
+
+        expect(result).toEqual(jasmine.objectContaining({
+            faculty_name: 'FSI', program_name: 'Tronc commun', level_id: 'pl-1', level_name: 'Licence 1', academic_year_label: '2026-2027'
+        }));
+    });
+
+    it('should keep the detail as is when the student is not in the listing', () => {
+        let result: Student | undefined;
+        service.getDetail('st-1').subscribe((value) => (result = value));
+
+        httpTesting.expectOne(`${environment.apiBaseUrl}/api/v1/students/st-1`).flush({ id: 'st-1', matricule: 'X' });
+        httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/students`).flush({ content: [], page: 0, size: 50, total_elements: 0, total_pages: 0 });
+        httpTesting.expectOne((r) => r.url === `${environment.apiBaseUrl}/api/v1/academic-years`).flush({ content: [] });
+
+        expect(result?.id).toBe('st-1');
+        expect(result?.faculty_name).toBeUndefined();
     });
 });

@@ -1,131 +1,74 @@
 <p-toast />
+<p-confirmdialog />
 
-<app-content-subtopbar
-    kicker="Admission"
-    title="Candidatures"
-    [actions]="actions()"
-/>
+<app-content-subtopbar kicker="Admission" title="Candidatures" />
 
 <p-card>
-    <div class="list-header">
-        <div>
-            <h3 class="list-title">Liste des candidats</h3>
-            <span class="text-color-secondary">
-                {{ totalElements() }} candidature(s)
-            </span>
-        </div>
+    <p-table styleClass="stack-table" [value]="list.rows()" [loading]="loading()" dataKey="id" [rowHover]="true"
+        [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true"
+        [paginator]="true" [rows]="10" [rowsPerPageOptions]="[10, 20, 50]" [showCurrentPageReport]="true"
+        currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} candidatures" responsiveLayout="scroll"
+        [tableStyle]="{ 'min-width': '64rem' }">
+        <ng-template pTemplate="caption">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="validating()"
+                        [labels]="{ one: 'candidature sélectionnée', many: 'candidatures sélectionnées' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Liste des candidatures" storageKey="admission.candidates" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="loadCandidates()" />
+                </div>
 
-        <div class="list-filters">
-            <p-iconfield>
-                <p-inputicon styleClass="pi pi-search" />
-                <input
-                    pInputText
-                    type="text"
-                    placeholder="Rechercher..."
-                    (input)="onGlobalFilter(dt, $event)"
-                />
-            </p-iconfield>
+                <!-- Recherche, puis la faculté (liste de l'API), puis les filtres (statut compris). -->
+                <app-data-filter [columns]="list.columns" [rows]="candidates()" [(query)]="list.query" searchPlaceholder="Nom, e-mail ou téléphone…">
+                    @if (!facultyLocked()) {
+                    <p-select [options]="faculties()" optionLabel="label" optionValue="value" placeholder="Toutes les facultés" [showClear]="true"
+                        [filter]="true" [loading]="loadingFaculties()" [ngModel]="facultyFilter()" (ngModelChange)="onFacultyChange($event)"
+                        ariaLabel="Filtrer par faculté" size="small" class="scope-select" />
+                    }
+                </app-data-filter>
+            </div>
+        </ng-template>
 
-            <p-select
-                [options]="faculties()"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Toutes les facultés"
-                [showClear]="true"
-                [loading]="loadingFaculties()"
-                [ngModel]="facultyFilter()"
-                (ngModelChange)="onFacultyChange($event)"
-            />
-
-            <p-select
-                [options]="statusOptions"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Tous les statuts"
-                [showClear]="true"
-                [ngModel]="statusFilter()"
-                (ngModelChange)="onStatusChange($event)"
-            />
-        </div>
-    </div>
-
-    <p-table
-        #dt
-        [value]="candidates()"
-        [loading]="loading()"
-        dataKey="id"
-        [rowHover]="true"
-        [globalFilterFields]="[
-            'first_name',
-            'middle_name',
-            'last_name',
-            'email',
-            'phone'
-        ]"
-        responsiveLayout="scroll"
-        [tableStyle]="{ 'min-width': '64rem' }"
-    >
         <ng-template pTemplate="header">
             <tr>
-                <th>Candidat</th>
-                <th>Email</th>
-                <th>Téléphone</th>
-                <th>Soumise le</th>
-                <th>Statut</th>
-                <th class="actions-column">Actions</th>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher toutes les candidatures de la page" /></th>
+                @for (column of list.shownColumns(); track column.key) {
+                <th>{{ column.label }}</th>
+                }
+                <th class="row-actions-cell"><span class="sr-only">Actions</span></th>
             </tr>
         </ng-template>
 
         <ng-template pTemplate="body" let-candidate>
-            <tr>
-                <td>
-                    <div class="font-medium">
-                        {{ fullName(candidate) }}
-                    </div>
-                    <div class="text-sm text-color-secondary">
-                        {{ genderLabel(candidate) }}
-                    </div>
+            <tr class="clickable-row" (click)="openCandidate(candidate)">
+                <td (click)="$event.stopPropagation()">
+                    <p-tableCheckbox [value]="candidate" [ariaLabel]="'Cocher la candidature de ' + fullName(candidate)" />
                 </td>
-
-                <td>{{ candidate.email }}</td>
-                <td>{{ candidate.phone }}</td>
-                <td>{{ submittedLabel(candidate) }}</td>
-
-                <td>
-                    <p-tag
-                        [value]="statusLabel(candidate.status)"
-                        [severity]="statusSeverity(candidate.status)"
-                    />
+                @for (column of list.shownColumns(); track column.key) {
+                <td [attr.data-label]="column.label">
+                    @if (column.key === 'name') {
+                    <span class="font-medium">{{ fullName(candidate) }}</span>
+                    } @else if (column.key === 'status') {
+                    <p-tag [value]="statusLabel(candidate.status)" [severity]="statusSeverity(candidate.status)" />
+                    } @else {
+                    {{ list.cellText(column, candidate) || '—' }}
+                    }
                 </td>
-
-                <td class="actions-column">
-                    <button
-                        pButton
-                        type="button"
-                        icon="pi pi-arrow-right"
-                        label="Détails"
-                        size="small"
-                        (click)="openCandidate(candidate)"
-                    ></button>
+                }
+                <td class="row-actions-cell">
+                    <div class="row-actions">
+                        <button pButton type="button" icon="pi pi-arrow-right" [rounded]="true" [text]="true" size="small"
+                            [attr.aria-label]="'Ouvrir la candidature de ' + fullName(candidate)" (click)="openCandidate(candidate); $event.stopPropagation()"></button>
+                    </div>
                 </td>
             </tr>
         </ng-template>
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="6">
-                    Aucune candidature trouvée.
-                </td>
+                <td [attr.colspan]="list.shownColumns().length + 2">Aucune candidature trouvée.</td>
             </tr>
         </ng-template>
     </p-table>
-
-    <p-paginator
-        [first]="page() * size()"
-        [rows]="size()"
-        [totalRecords]="totalElements()"
-        [rowsPerPageOptions]="[10, 25, 50]"
-        [alwaysShow]="false"
-        (onPageChange)="onPageChange($event)"
-    />
 </p-card>

@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, reduce } from 'rxjs';
 import { environment } from '@/environments/environment';
-import { AvatarUploadUrlResponse, ChangeOwnPasswordRequest, ConfirmAvatarRequest, ConfirmAvatarResponse, RegisterRequest, RegisterResponse, UpdateUserRequest, User, UserProfileResponse } from '../models/user.model';
+import { AvatarUploadUrlResponse, ChangeOwnPasswordRequest, ConfirmAvatarRequest, ConfirmAvatarResponse, RegisterRequest, RegisterResponse, UpdateOwnProfileRequest, UpdateUserRequest, User, UserProfileResponse } from '../models/user.model';
 
 export interface PageableQuery {
     page?: number;
@@ -24,6 +24,18 @@ export class UsersService {
     private readonly baseUrl = `${environment.apiBaseUrl}/api/v1/users`;
     private readonly authBaseUrl = `${environment.apiBaseUrl}/api/v1/auth`;
     private readonly profilesUrl = `${environment.apiBaseUrl}/api/v1/profiles`;
+
+    /**
+     * Tous les utilisateurs, page après page : l'API n'offre pas de recherche, la liste filtre
+     * donc dans le navigateur et doit tout avoir (au-delà de 100, la première page tronquait).
+     */
+    getAllUsers(pageSize = 100): Observable<User[]> {
+        const fetch = (page: number) => this.getUsers({ page, size: pageSize, sort: ['username,asc'] });
+        return fetch(0).pipe(
+            expand((current) => (current.page + 1 < current.total_pages ? fetch(current.page + 1) : EMPTY)),
+            reduce((all, current) => [...all, ...current.content], [] as User[])
+        );
+    }
 
     getUsers(query: PageableQuery = {}): Observable<PagedResponse<User>> {
         let params = new HttpParams();
@@ -63,6 +75,16 @@ export class UsersService {
         }
 
         return this.http.get<PagedResponse<UserProfileResponse>>(this.profilesUrl, { params });
+    }
+
+    /** Compte de l'utilisateur connecté, quel que soit son profil (`identity:user:read:own`). */
+    getMe(): Observable<User> {
+        return this.http.get<User>(`${this.baseUrl}/me`);
+    }
+
+    /** Modifie son propre compte : `PUT /users/{id}` est réservé aux administrateurs. */
+    updateMe(payload: UpdateOwnProfileRequest): Observable<User> {
+        return this.http.put<User>(`${this.baseUrl}/me`, payload);
     }
 
     getUserById(userId: string): Observable<User> {
@@ -112,28 +134,11 @@ export class UsersService {
         return this.http.get<AvatarUploadUrlResponse>(`${this.baseUrl}/me/avatar/upload-url`, { params });
     }
 
-    uploadAvatarFile(uploadUrl: string, file: File): Observable<string> {
-        return this.http.put(uploadUrl, file, {
-            headers: {
-                'Content-Type': file.type
-            },
-            responseType: 'text'
-        });
-    }
-
     confirmAvatarUpload(payload: ConfirmAvatarRequest): Observable<ConfirmAvatarResponse> {
         return this.http.post<ConfirmAvatarResponse>(`${this.baseUrl}/me/avatar/confirm`, payload);
     }
 
-    deleteCurrentUserAvatar(): Observable<void> {
-        return this.http.delete<void>(`${this.baseUrl}/me/avatar`);
-    }
-
     changeCurrentUserPassword(payload: ChangeOwnPasswordRequest): Observable<void> {
-    return this.http.put<void>(
-        `${this.baseUrl}/me/password`,
-        payload
-    );
-}
-
+        return this.http.put<void>(`${this.baseUrl}/me/password`, payload);
+    }
 }
