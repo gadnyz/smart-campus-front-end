@@ -4,67 +4,54 @@
 <app-content-subtopbar kicker="Paramètres" title="Grades professeurs" [actions]="actions()" />
 
 <div class="card">
-    <p-table styleClass="stack-table"
-        #dt
-        [value]="grades()"
-        [loading]="loading()"
-        [paginator]="true"
-        [rows]="10"
-        [rowsPerPageOptions]="[10, 20, 50]"
-        [globalFilterFields]="['code', 'name']"
-        [rowHover]="true"
-        dataKey="id"
-        responsiveLayout="scroll"
-        currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} grades"
-        [showCurrentPageReport]="true"
-        [tableStyle]="{ 'min-width': '40rem' }"
-    >
+    <p-table styleClass="stack-table" [value]="list.rows()" [loading]="loading()" [paginator]="true" [rows]="10"
+        [rowsPerPageOptions]="[10, 20, 50]" [rowHover]="true" dataKey="id"
+        [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true"
+        responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} grades"
+        [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '40rem' }">
         <ng-template pTemplate="caption">
-            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div class="font-semibold text-xl">Liste des grades</div>
-                <p-iconfield>
-                    <p-inputicon styleClass="pi pi-search" />
-                    <input pInputText type="text" placeholder="Rechercher..." (input)="onGlobalFilter(dt, $event)" />
-                </p-iconfield>
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="deleting()"
+                        [labels]="{ one: 'grade sélectionné', many: 'grades sélectionnés' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Liste des grades professeurs" storageKey="academic.professor-grades" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="load()" />
+                </div>
+                <app-data-filter [columns]="list.columns" [rows]="grades()" [(query)]="list.query" searchPlaceholder="Code ou nom du grade…" />
             </div>
         </ng-template>
 
         <ng-template pTemplate="header">
             <tr>
-                <th pSortableColumn="code">Code <p-sortIcon field="code" /></th>
-                <th pSortableColumn="name">Nom <p-sortIcon field="name" /></th>
-                <th style="width: 8rem">Actions</th>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher tous les grades de la page" /></th>
+                @for (column of list.shownColumns(); track column.key) {
+                <th>{{ column.label }}</th>
+                }
+                <th class="row-actions-cell"><span class="sr-only">Actions</span></th>
             </tr>
         </ng-template>
 
         <ng-template pTemplate="body" let-grade>
             <tr>
-                <td data-label="Code">{{ grade.code }}</td>
-                <td data-label="Nom">{{ grade.name }}</td>
-                <td class="stack-actions">
-                    <div class="flex gap-2">
+                <td><p-tableCheckbox [value]="grade" [ariaLabel]="'Cocher le grade ' + grade.code" /></td>
+                @for (column of list.shownColumns(); track column.key) {
+                <td [attr.data-label]="column.label">{{ list.cellText(column, grade) || '—' }}</td>
+                }
+                <td class="row-actions-cell">
+                    <div class="row-actions">
+                        @if (canCreate()) {
+                        <button pButton type="button" icon="pi pi-copy" [rounded]="true" [text]="true" size="small" severity="secondary"
+                            [loading]="duplicating() === grade.id" [disabled]="duplicating() !== null"
+                            [attr.aria-label]="'Dupliquer ' + grade.code" (click)="duplicate(grade)"></button>
+                        }
                         @if (canUpdate()) {
-                        <button
-                            pButton
-                            type="button"
-                            icon="pi pi-pencil"
-                            rounded
-                            outlined
-                            [attr.aria-label]="'Modifier ' + grade.code"
-                            (click)="openEditDialog(grade)"
-                        ></button>
+                        <button pButton type="button" icon="pi pi-pencil" [rounded]="true" [text]="true" size="small"
+                            [attr.aria-label]="'Modifier ' + grade.code" (click)="openEditDialog(grade)"></button>
                         }
                         @if (canDelete()) {
-                        <button
-                            pButton
-                            type="button"
-                            icon="pi pi-trash"
-                            rounded
-                            outlined
-                            severity="danger"
-                            [attr.aria-label]="'Supprimer ' + grade.code"
-                            (click)="confirmDelete(grade)"
-                        ></button>
+                        <button pButton type="button" icon="pi pi-trash" [rounded]="true" [text]="true" size="small" severity="danger"
+                            [attr.aria-label]="'Supprimer ' + grade.code" (click)="confirmDelete(grade)"></button>
                         }
                     </div>
                 </td>
@@ -73,7 +60,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="3">Aucun grade.</td>
+                <td [attr.colspan]="list.shownColumns().length + 2">Aucun grade.</td>
             </tr>
         </ng-template>
     </p-table>
@@ -89,7 +76,7 @@
 >
     <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="submit()">
         <div>
-            <label for="gradeCode" class="block text-sm text-color-secondary mb-1">Code</label>
+            <label for="gradeCode" class="block text-sm text-color-secondary mb-1">Code *</label>
             <input pInputText id="gradeCode" formControlName="code" placeholder="ASS" class="w-full" />
             @if (isInvalid('code')) {
             <small class="text-red-500 block mt-1">Le code est obligatoire.</small>
@@ -97,7 +84,7 @@
         </div>
 
         <div>
-            <label for="gradeName" class="block text-sm text-color-secondary mb-1">Nom</label>
+            <label for="gradeName" class="block text-sm text-color-secondary mb-1">Nom *</label>
             <input pInputText id="gradeName" formControlName="name" placeholder="Assistant" class="w-full" />
             @if (isInvalid('name')) {
             <small class="text-red-500 block mt-1">Le nom est obligatoire.</small>

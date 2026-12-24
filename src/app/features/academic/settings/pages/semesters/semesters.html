@@ -4,54 +4,58 @@
 <app-content-subtopbar kicker="Paramètres" title="Semestres" [actions]="actions()" />
 
 <div class="card">
-    <p-table styleClass="stack-table" #dt [value]="semesters()" [loading]="loading()" [paginator]="true" [rows]="10"
-        [rowsPerPageOptions]="[10, 20, 50]" [globalFilterFields]="['code', 'name']" [rowHover]="true" dataKey="id"
+    <p-table styleClass="stack-table" [value]="list.rows()" [loading]="loading()" [paginator]="true" [rows]="10"
+        [rowsPerPageOptions]="[10, 20, 50]" [rowHover]="true" dataKey="id"
+        [selection]="selected()" (selectionChange)="selected.set($event)" [selectionPageOnly]="true"
         responsiveLayout="scroll" currentPageReportTemplate="Affichage de {first} à {last} sur {totalRecords} semestres"
         [showCurrentPageReport]="true" [tableStyle]="{ 'min-width': '50rem' }">
         <ng-template pTemplate="caption">
-            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div class="font-semibold text-xl">Liste des semestres</div>
-                <div class="flex flex-col gap-3 md:flex-row md:items-center">
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-3">
+                    <app-bulk-actions [count]="selected().length" [actions]="bulkActions()" [disabled]="deleting()"
+                        [labels]="{ one: 'semestre sélectionné', many: 'semestres sélectionnés' }" (clear)="selected.set([])" />
+                    <app-table-toolbar title="Liste des semestres" storageKey="academic.semesters" [columns]="list.columns" [rows]="printedRows()"
+                        [selection]="printSelection()" [query]="list.query()" [refreshing]="loading()" [importConfig]="importConfig()"
+                        [(visibleKeys)]="list.visibleKeys" (refresh)="load()" />
+                </div>
+                <!-- Recherche, puis l'année (liste de l'API), puis les filtres. -->
+                <app-data-filter [columns]="list.columns" [rows]="rows()" [(query)]="list.query" searchPlaceholder="Code ou nom du semestre…">
                     <p-select [options]="yearFilterOptions()" optionLabel="label" optionValue="value"
                         [ngModel]="selectedYearId()" (ngModelChange)="onYearFilterChange($event)" [showClear]="true"
-                        placeholder="Filtrer par année" appendTo="body" class="w-full md:w-16rem" />
-                    <p-iconfield>
-                        <p-inputicon styleClass="pi pi-search" />
-                        <input pInputText type="text" placeholder="Rechercher..."
-                            (input)="onGlobalFilter(dt, $event)" />
-                    </p-iconfield>
-                </div>
+                        placeholder="Toutes les années" appendTo="body" size="small" class="scope-select" ariaLabel="Filtrer par année" />
+                </app-data-filter>
             </div>
         </ng-template>
 
         <ng-template pTemplate="header">
             <tr>
-                <th pSortableColumn="code">Code <p-sortIcon field="code" /></th>
-                <th pSortableColumn="name">Nom <p-sortIcon field="name" /></th>
-                <th pSortableColumn="semester_order">Ordre <p-sortIcon field="semester_order" /></th>
-                <th>Année</th>
-                <th pSortableColumn="start_date">Début <p-sortIcon field="start_date" /></th>
-                <th pSortableColumn="end_date">Fin <p-sortIcon field="end_date" /></th>
-                <th style="width: 8rem">Actions</th>
+                <th style="width: 3rem"><p-tableHeaderCheckbox ariaLabel="Cocher tous les semestres de la page" /></th>
+                @for (column of list.shownColumns(); track column.key) {
+                <th>{{ column.label }}</th>
+                }
+                <th class="row-actions-cell"><span class="sr-only">Actions</span></th>
             </tr>
         </ng-template>
 
         <ng-template pTemplate="body" let-semester>
             <tr>
-                <td data-label="Code">{{ semester.code }}</td>
-                <td data-label="Nom">{{ semester.name }}</td>
-                <td data-label="Ordre">{{ semester.semester_order }}</td>
-                <td data-label="Année">{{ yearLabel(semester.academic_year_id) }}</td>
-                <td data-label="Début">{{ semester.start_date | date: 'dd/MM/yyyy' }}</td>
-                <td data-label="Fin">{{ semester.end_date | date: 'dd/MM/yyyy' }}</td>
-                <td class="stack-actions">
-                    <div class="flex gap-2">
+                <td><p-tableCheckbox [value]="semester" [ariaLabel]="'Cocher le semestre ' + semester.code" /></td>
+                @for (column of list.shownColumns(); track column.key) {
+                <td [attr.data-label]="column.label">{{ list.cellText(column, semester) || '—' }}</td>
+                }
+                <td class="row-actions-cell">
+                    <div class="row-actions">
+                        @if (canCreate()) {
+                        <button pButton type="button" icon="pi pi-copy" [rounded]="true" [text]="true" size="small" severity="secondary"
+                            [loading]="duplicating() === semester.id" [disabled]="duplicating() !== null"
+                            [attr.aria-label]="'Dupliquer ' + semester.code" (click)="duplicate(semester)"></button>
+                        }
                         @if (canUpdate()) {
-                        <button pButton type="button" icon="pi pi-pencil" rounded outlined
+                        <button pButton type="button" icon="pi pi-pencil" [rounded]="true" [text]="true" size="small"
                             [attr.aria-label]="'Modifier ' + semester.code" (click)="openEditDialog(semester)"></button>
                         }
                         @if (canDelete()) {
-                        <button pButton type="button" icon="pi pi-trash" rounded outlined severity="danger"
+                        <button pButton type="button" icon="pi pi-trash" [rounded]="true" [text]="true" size="small" severity="danger"
                             [attr.aria-label]="'Supprimer ' + semester.code" (click)="confirmDelete(semester)"></button>
                         }
                     </div>
@@ -61,7 +65,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="7">Aucun semestre pour cette sélection.</td>
+                <td [attr.colspan]="list.shownColumns().length + 2">Aucun semestre pour cette sélection.</td>
             </tr>
         </ng-template>
     </p-table>
@@ -71,7 +75,7 @@
     [modal]="true" [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '95vw' }">
     <form [formGroup]="form" class="flex flex-col gap-4" (ngSubmit)="submit()">
         <div>
-            <label for="semesterYear" class="block text-sm text-color-secondary mb-1">Année académique</label>
+            <label for="semesterYear" class="block text-sm text-color-secondary mb-1">Année académique *</label>
             <p-select inputId="semesterYear" formControlName="academic_year_id" [options]="yearFormOptions()"
                 optionLabel="label" optionValue="value" appendTo="body" class="w-full" placeholder="Sélectionner" />
             @if (isInvalid('academic_year_id')) {
@@ -80,7 +84,7 @@
         </div>
 
         <div>
-            <label for="semesterCode" class="block text-sm text-color-secondary mb-1">Code</label>
+            <label for="semesterCode" class="block text-sm text-color-secondary mb-1">Code *</label>
             <input pInputText id="semesterCode" formControlName="code" placeholder="S1-2028" class="w-full" />
             @if (isInvalid('code')) {
             <small class="text-red-500 block mt-1">Le code est obligatoire.</small>
@@ -88,7 +92,7 @@
         </div>
 
         <div>
-            <label for="semesterName" class="block text-sm text-color-secondary mb-1">Nom</label>
+            <label for="semesterName" class="block text-sm text-color-secondary mb-1">Nom *</label>
             <input pInputText id="semesterName" formControlName="name" placeholder="Semestre 1 2028-2029"
                 class="w-full" />
             @if (isInvalid('name')) {
@@ -97,7 +101,7 @@
         </div>
 
         <div>
-            <label for="semesterOrder" class="block text-sm text-color-secondary mb-1">Ordre</label>
+            <label for="semesterOrder" class="block text-sm text-color-secondary mb-1">Ordre *</label>
             <p-inputnumber inputId="semesterOrder" formControlName="semester_order" [min]="1" [showButtons]="true"
                 class="w-full" />
             @if (isInvalid('semester_order')) {
@@ -106,7 +110,7 @@
         </div>
 
         <div>
-            <label for="semesterStart" class="block text-sm text-color-secondary mb-1">Date de début</label>
+            <label for="semesterStart" class="block text-sm text-color-secondary mb-1">Date de début *</label>
             <p-datepicker inputId="semesterStart" formControlName="start_date" dateFormat="yy-mm-dd" [showIcon]="true"
                 appendTo="body" class="w-full" />
             @if (isInvalid('start_date')) {
@@ -115,7 +119,7 @@
         </div>
 
         <div>
-            <label for="semesterEnd" class="block text-sm text-color-secondary mb-1">Date de fin</label>
+            <label for="semesterEnd" class="block text-sm text-color-secondary mb-1">Date de fin *</label>
             <p-datepicker inputId="semesterEnd" formControlName="end_date" dateFormat="yy-mm-dd" [showIcon]="true"
                 appendTo="body" class="w-full" />
             @if (isInvalid('end_date')) {

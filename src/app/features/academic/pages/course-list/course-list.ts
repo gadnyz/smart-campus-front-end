@@ -17,6 +17,7 @@ import { SelectModule } from 'primeng/select';
 import { Table, TableModule } from 'primeng/table';
 import { TextareaModule } from 'primeng/textarea';
 import { ToastModule } from 'primeng/toast';
+import { copyCode as sharedCopyCode } from '@/app/shared/utils/copy-code';
 import { firstValueFrom } from 'rxjs';
 import { PermissionService } from '@/app/core/permissions/permission.service';
 import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
@@ -69,21 +70,9 @@ export function toCoursePayload(draft: CourseDraft): CreateCourseRequest {
 
 /** Longueur maximale du code d'un cours (API). */
 export const COURSE_CODE_MAX = 20;
-const COPY_SUFFIX = '-COPIE';
-
-/**
- * Code de la copie : le code d'origine suivi de « -COPIE » (puis « -COPIE2 », « -COPIE3 »… s'il est
- * déjà pris), raccourci pour tenir dans les 20 caractères de l'API.
- */
+/** Code de la copie d'un cours : « -COPIE », raccourci pour tenir dans les 20 caractères de l'API. */
 export function copyCode(code: string, taken: readonly string[]): string {
-    const used = new Set(taken.map((item) => item.toUpperCase()));
-    for (let index = 1; ; index++) {
-        const suffix = index === 1 ? COPY_SUFFIX : `${COPY_SUFFIX}${index}`;
-        const candidate = `${code.slice(0, COURSE_CODE_MAX - suffix.length)}${suffix}`;
-        if (!used.has(candidate.toUpperCase())) {
-            return candidate;
-        }
-    }
+    return sharedCopyCode(code, taken, COURSE_CODE_MAX);
 }
 
 /** Colonnes du modèle d'import ; la faculté est absente pour un compte limité à la sienne. */

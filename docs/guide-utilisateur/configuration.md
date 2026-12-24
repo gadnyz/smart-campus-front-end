@@ -40,11 +40,13 @@ L'écran **Système** contient :
 
 ![Liste des années académiques avec leur statut](../assets/captures/configuration/annees-academiques.png)
 
-Une seule année est **Active** à la fois : c'est l'année courante, utilisée pour les affectations des professeurs, les candidatures et les horaires.
+Une seule année est **Active** à la fois : c'est l'année courante, utilisée pour les affectations des professeurs, les candidatures et les horaires. Elle porte l'étiquette **Courante**.
+
+La liste affiche **Libellé**, **Début**, **Fin** et **Statut**, l'année la plus récente en tête. **Filtres** permet par exemple de ne garder que les années **En préparation**. Cochez des années pour n'imprimer ou n'exporter qu'elles (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
 
 | Statut affiché | Signification | Action possible |
 |---|---|---|
-| `PLANNING` | Année créée, pas encore commencée. | **Activer** |
+| **En préparation** | Année créée, pas encore commencée. | **Activer** |
 | **Active** | Année courante. | **Clôturer** |
 | **Clôturée** | Année terminée. | Aucune |
 
@@ -54,7 +56,7 @@ Une seule année est **Active** à la fois : c'est l'année courante, utilisée 
 2. Choisissez la **Date de début** et la **Date de fin**. Le **Libellé** est proposé à partir des dates, par exemple « 2027-2028 ».
 3. Cliquez sur **Créer**.
 
-**Résultat attendu :** le message « Année … créée. » s'affiche. L'année apparaît avec le statut `PLANNING`.
+**Résultat attendu :** le message « Année … créée. » s'affiche. L'année apparaît avec le statut **En préparation**.
 
 ### Activer ou clôturer une année
 
@@ -67,7 +69,7 @@ Entre ces deux étapes, aucune année n'est active : les affectations de cours e
 
 ## Semestres
 
-Écran **Académique › Semestres**. **Filtrer par année** affiche les semestres d'une année.
+Écran **Académique › Semestres**. La liste **Toutes les années**, à côté de la recherche, affiche les semestres d'une seule année.
 
 1. Cliquez sur **Nouveau semestre**.
 2. Choisissez l'**Année académique**.
@@ -76,6 +78,25 @@ Entre ces deux étapes, aucune année n'est active : les affectations de cours e
 5. Cliquez sur **Enregistrer**.
 
 **Résultat attendu :** le message « Semestre … créé. » s'affiche.
+
+La liste affiche **Code**, **Nom**, **Ordre**, **Année**, **Début** et **Fin**, l'année la plus récente en tête puis par ordre. **Filtres** permet par exemple de ne garder qu'une année ou les semestres commencés après une date. Cochez des semestres pour n'imprimer ou n'exporter qu'eux (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des semestres
+
+Cliquez sur **Importer**, puis suivez la procédure [Importer depuis Excel](prise-en-main.md#importer-depuis-excel). Le modèle contient les colonnes **Code**, **Nom**, **Ordre** (un entier, 1 ou plus), **Année** (son libellé, par exemple « 2026-2027 »), **Début** et **Fin** (jj/mm/aaaa), toutes obligatoires.
+
+### Dupliquer un semestre
+
+Cliquez sur le bouton **Dupliquer** (icône de copie) de la ligne. La copie est créée aussitôt, sans fenêtre, dans la même année, avec les mêmes dates et le même ordre ; le code et le nom sont suivis de « -COPIE » (« -COPIE2 »… si la valeur est déjà prise dans cette année).
+
+**Résultat attendu :** le message « S1 dupliqué : S1-COPIE. » s'affiche. Cliquez sur **Modifier** pour changer l'année, les dates ou le code de la copie.
+
+### Supprimer plusieurs semestres
+
+1. Cochez les semestres à supprimer.
+2. Dans la barre qui apparaît, cliquez sur **Supprimer**, puis confirmez.
+
+**Résultat attendu :** le message « N supprimé(s) » s'affiche. Si le serveur refuse certaines suppressions, le message indique le nombre d'échecs et la raison du premier.
 
 ## Niveaux
 
@@ -87,6 +108,25 @@ Entre ces deux étapes, aucune année n'est active : les affectations de cours e
 
 **Résultat attendu :** le message « Niveau … créé. » s'affiche.
 
+La liste affiche **Code**, **Nom** et **Ordre**, triés par ordre puis par code. **Filtres** permet par exemple de ne garder que les niveaux d'ordre 4 ou plus. Cochez des niveaux pour n'imprimer ou n'exporter qu'eux (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des niveaux
+
+Cliquez sur **Importer**, puis suivez la procédure [Importer depuis Excel](prise-en-main.md#importer-depuis-excel). Le modèle contient les colonnes **Code**, **Nom** et **Ordre** (un entier, 1 ou plus), toutes obligatoires.
+
+### Dupliquer un niveau
+
+Cliquez sur le bouton **Dupliquer** (icône de copie) de la ligne. La copie est créée aussitôt, sans fenêtre : même ordre, et code et nom d'origine suivis de « -COPIE » (« -COPIE2 »… si la valeur est déjà prise).
+
+**Résultat attendu :** le message « L1 dupliqué : L1-COPIE. » s'affiche. Cliquez sur **Modifier** pour corriger le code, le nom ou l'ordre de la copie.
+
+### Supprimer plusieurs niveaux
+
+1. Cochez les niveaux à supprimer.
+2. Dans la barre qui apparaît, cliquez sur **Supprimer**, puis confirmez.
+
+**Résultat attendu :** le message « N supprimé(s) » s'affiche. Si le serveur refuse certaines suppressions (par exemple un niveau encore utilisé par un programme), le message indique le nombre d'échecs et la raison du premier.
+
 ## Grades professeurs
 
 Écran **Académique › Grades professeurs**. Les grades sont proposés à l'enregistrement d'un professeur.
@@ -96,6 +136,25 @@ Entre ces deux étapes, aucune année n'est active : les affectations de cours e
 3. Cliquez sur **Enregistrer**.
 
 **Résultat attendu :** le message « Grade … créé. » s'affiche.
+
+La liste affiche **Code** et **Nom**, triés par code. Cochez des grades pour n'imprimer ou n'exporter qu'eux (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
+
+### Importer des grades
+
+Cliquez sur **Importer**, puis suivez la procédure [Importer depuis Excel](prise-en-main.md#importer-depuis-excel). Le modèle contient les colonnes **Code** et **Nom**, toutes deux obligatoires.
+
+### Dupliquer un grade
+
+Cliquez sur le bouton **Dupliquer** (icône de copie) de la ligne. La copie est créée aussitôt, sans fenêtre : le code et le nom d'origine sont suivis de « -COPIE » (« -COPIE2 »… si le code est déjà pris).
+
+**Résultat attendu :** le message « ASS dupliqué : ASS-COPIE. » s'affiche. Cliquez sur **Modifier** pour corriger la copie.
+
+### Supprimer plusieurs grades
+
+1. Cochez les grades à supprimer.
+2. Dans la barre qui apparaît, cliquez sur **Supprimer**, puis confirmez.
+
+**Résultat attendu :** le message « N supprimé(s) » s'affiche. Si le serveur refuse certaines suppressions (par exemple un grade encore porté par des professeurs), le message indique le nombre d'échecs et la raison du premier.
 
 ## Admission : activer les pré-inscriptions
 
@@ -116,7 +175,7 @@ Entre ces deux étapes, aucune année n'est active : les affectations de cours e
 
 ![Liste des salles avec les boutons Imprimer, Exporter en Excel, Actualiser et Importer](../assets/captures/configuration/salles.png)
 
-La **Liste des salles** affiche **Nom**, **Localisation**, **Capacité**, **Type** et **Lien**. Pour une salle en ligne, **Rejoindre** ouvre le lien de visioconférence dans un nouvel onglet.
+La liste de l'écran **Salles** affiche **Nom**, **Localisation**, **Capacité**, **Type** et **Lien** ; **Coordonnées** s'ajoute avec le bouton **Colonnes**. Pour une salle en ligne, **Rejoindre** ouvre le lien de visioconférence dans un nouvel onglet. Cochez des salles pour n'imprimer ou n'exporter qu'elles (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
 
 ### Créer une salle
 
@@ -131,6 +190,19 @@ La **Liste des salles** affiche **Nom**, **Localisation**, **Capacité**, **Type
 ### Importer des salles
 
 Cliquez sur **Importer**, puis suivez la procédure [Importer depuis Excel](prise-en-main.md#importer-depuis-excel). Le modèle contient les colonnes **Nom**, **Localisation**, **Capacité** et **Type** (obligatoires), ainsi que **Coordonnées** et **Lien**.
+
+### Dupliquer une salle
+
+Cliquez sur le bouton **Dupliquer** (icône de copie) de la ligne. La copie est créée aussitôt, sans fenêtre : même localisation, capacité, type, coordonnées et lien, et nom d'origine suivi de « -COPIE » (« -COPIE2 », « -COPIE3 »… si ce nom est déjà pris).
+
+**Résultat attendu :** le message « A101 dupliquée : A101-COPIE. » s'affiche et la copie apparaît dans la liste. Les séances qui utilisent la salle d'origine ne sont pas reprises. Cliquez sur **Modifier** pour renommer la copie.
+
+### Supprimer plusieurs salles
+
+1. Cochez les salles à supprimer.
+2. Dans la barre qui apparaît, cliquez sur **Supprimer**, puis confirmez.
+
+**Résultat attendu :** le message « N supprimée(s) » s'affiche. Une salle encore utilisée par des séances est refusée : le message indique le nombre d'échecs et la raison du premier.
 
 ## Erreurs fréquentes
 

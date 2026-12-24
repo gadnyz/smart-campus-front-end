@@ -12,15 +12,15 @@ Menu **Admission › Candidatures**.
 
 ![Liste des candidatures avec les filtres par faculté et par statut](../assets/captures/candidatures/candidatures-liste.png)
 
-La **Liste des candidats** affiche par défaut **Candidat**, **E-mail**, **Téléphone**, **Soumise le** et **Statut**. Le bouton **Colonnes** ajoute ou retire des colonnes, par exemple **Genre**. Le champ de recherche accepte un nom, un e-mail ou un téléphone. Le nombre de candidatures affichées est indiqué au-dessus du tableau.
+La liste de l'écran **Candidatures** affiche par défaut **Candidat**, **E-mail**, **Téléphone**, **Soumise le** et **Statut**. Le bouton **Colonnes** ajoute **Genre** et **Créée le** (date de création du dossier, même en brouillon). Toutes ces colonnes se filtrent avec **Filtres** : par exemple **Téléphone** « est vide », **Soumise le** « entre » deux dates, ou **Genre** « est l'une des valeurs ». Le champ de recherche accepte un nom, un e-mail ou un téléphone. Cochez des candidatures pour n'imprimer ou n'exporter qu'elles (voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes)).
 
 Pour restreindre la liste :
 
 - **Toutes les facultés** : choisissez une faculté ;
-- **Tous les statuts** : choisissez **Brouillon**, **En attente**, **Validée**, **Rejetée** ou **Annulée** ;
+- **Filtres**, colonne **Statut** : cochez un ou plusieurs statuts parmi **Brouillon**, **En attente**, **Validée**, **Rejetée** et **Annulée** ;
 - **Rechercher…** et **Filtres** : voir [Travailler avec les listes](prise-en-main.md#travailler-avec-les-listes).
 
-Le bouton **Nouvelle candidature** ouvre le formulaire public de pré-inscription dans un nouvel onglet. Il sert à saisir une candidature pour le compte d'une personne.
+Pour saisir une candidature pour le compte d'une personne, ouvrez le formulaire public de pré-inscription (adresse `/apply` de la plateforme).
 
 ## Examiner une candidature
 
@@ -45,6 +45,18 @@ Le bouton **Nouvelle candidature** ouvre le formulaire public de pré-inscriptio
 - la personne est prévenue par e-mail.
 
 La fiche étudiant apparaît dans **Académique › Étudiants**.
+
+### Valider plusieurs candidatures
+
+1. Dans la liste, cochez les candidatures à valider.
+2. Dans la barre qui apparaît, cliquez sur **Valider**.
+3. Vérifiez les noms cités, puis confirmez.
+
+Seules les candidatures **Brouillon** ou **En attente** sont validées ; les autres cochées sont ignorées, et la confirmation l'indique. La validation ne peut pas être annulée.
+
+**Résultat attendu :** le message « N validée(s) » s'affiche, et la liste se recharge. Chaque candidature validée suit les mêmes étapes automatiques qu'une validation depuis la fiche. Si le serveur en refuse, le message indique le nombre d'échecs et la raison du premier.
+
+Le bouton **Valider** n'apparaît que pour les personnes autorisées à modifier les candidatures. Il n'y a pas de rejet groupé : un rejet demande un motif, saisi depuis la fiche.
 
 ## Rejeter une candidature
 

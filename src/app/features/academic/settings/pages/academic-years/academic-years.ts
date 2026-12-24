@@ -1,47 +1,74 @@
-import { CommonModule } from '@angular/common';
-import { apiErrorMessage } from '@/app/shared/http/api-error';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePicker } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { Table, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
-import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
 import { PermissionService } from '@/app/core/permissions/permission.service';
+import { BulkActions } from '@/app/shared/data-table/bulk-actions/bulk-actions';
+import { ColumnDef } from '@/app/shared/data-table/column.model';
+import { DataFilter } from '@/app/shared/data-table/data-filter/data-filter';
+import { listState } from '@/app/shared/data-table/list-state';
+import { resetPageOnChange } from '@/app/shared/data-table/reset-page';
+import { TableToolbar } from '@/app/shared/data-table/table-toolbar/table-toolbar';
+import { apiErrorMessage } from '@/app/shared/http/api-error';
+import { ContentSubtopbar, SubtopbarAction } from '@/app/shared/ui/content-subtopbar/content-subtopbar';
+import { AcademicYear, CreateAcademicYearRequest, academicYearLabel } from '../../../models/academic-year.model';
 import { AcademicPermission } from '../../../permissions/permission.model';
-import { AcademicYear, academicYearLabel } from '../../../models/academic-year.model';
-import { AcademicYearService } from '../../../services/academic-year.service';
 import { AcademicCatalogService } from '../../../services/academic-catalog.service';
+import { AcademicYearService } from '../../../services/academic-year.service';
 
+/** Statuts d'une année (`AcademicYear.State` du serveur), en clair. */
+export const ACADEMIC_YEAR_STATUS_OPTIONS: { label: string; value: string }[] = [
+    { label: 'En préparation', value: 'PLANNING' },
+    { label: 'Active', value: 'ACTIVE' },
+    { label: 'Clôturée', value: 'CLOSED' }
+];
+
+export function academicYearStatusLabel(status: string): string {
+    return ACADEMIC_YEAR_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status;
+}
+
+/** Les colonnes des années académiques : affichage, recherche, filtres, impression et export. */
+export const ACADEMIC_YEAR_COLUMNS: ColumnDef<AcademicYear>[] = [
+    { key: 'label', label: 'Libellé', type: 'text', value: (row) => row.label, searchable: true, hideable: false },
+    { key: 'start', label: 'Début', type: 'date', value: (row) => row.start_date },
+    { key: 'end', label: 'Fin', type: 'date', value: (row) => row.end_date },
+    { key: 'status', label: 'Statut', type: 'enum', value: (row) => row.status, options: ACADEMIC_YEAR_STATUS_OPTIONS }
+];
+
+/** Date du formulaire au format de l'API (minuit UTC du jour choisi). */
+function toApiDate(date: Date): string {
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}T00:00:00Z`;
+}
+
+/** Le corps de `POST /academic-years`. */
+export function toAcademicYearPayload(source: { label: string; start_date: Date; end_date: Date }): CreateAcademicYearRequest {
+    return { label: source.label.trim(), start_date: toApiDate(source.start_date), end_date: toApiDate(source.end_date) };
+}
+
+/**
+ * Les années académiques — onglet des Paramètres : la liste (la plus récente en tête), la création,
+ * l'activation et la clôture. Pas de fiche, pas de suppression ni de modification dans l'API : les
+ * cases servent seulement à choisir les lignes à imprimer et exporter.
+ */
 @Component({
     selector: 'app-academic-years',
     standalone: true,
-    imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        TableModule,
-        ButtonModule,
-        ToastModule,
-        ConfirmDialogModule,
-        DialogModule,
-        InputTextModule,
-        IconFieldModule,
-        InputIconModule,
-        TagModule,
-        DatePicker,
-        ContentSubtopbar
-    ],
+    imports: [ReactiveFormsModule, TableModule, ButtonModule, ToastModule, ConfirmDialogModule, DialogModule, InputTextModule, TagModule, DatePicker, ContentSubtopbar, BulkActions, DataFilter, TableToolbar],
     templateUrl: './academic-years.html',
     styleUrl: './academic-years.scss',
-    providers: [ConfirmationService, MessageService]
+    providers: [ConfirmationService, MessageService],
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AcademicYearsPage implements OnInit {
     private readonly academicYearService = inject(AcademicYearService);
@@ -52,6 +79,17 @@ export class AcademicYearsPage implements OnInit {
     private readonly fb = inject(FormBuilder);
 
     readonly years = signal<AcademicYear[]>([]);
+    /** Recherche, filtres et colonnes affichées, filtrés dans le navigateur. */
+    readonly list = listState(ACADEMIC_YEAR_COLUMNS, this.years);
+    private readonly table = viewChild(Table);
+    /** Années cochées, pour l'impression et l'export ; vidé quand la recherche ou les filtres changent, et après chaque rechargement. */
+    readonly selected = signal<AcademicYear[]>([]);
+    /** Lignes imprimées et exportées : les cochées s'il y en a, dans l'ordre affiché (pas celui des clics). */
+    readonly printedRows = computed(() => {
+        const ids = new Set(this.selected().map((year) => year.id));
+        return ids.size ? this.list.rows().filter((year) => ids.has(year.id)) : this.list.rows();
+    });
+    readonly printSelection = computed(() => (this.selected().length ? { count: this.printedRows().length, total: this.list.rows().length } : null));
     readonly currentYearId = signal<string | null>(null);
     readonly loading = signal(false);
     readonly creating = signal(false);
@@ -90,6 +128,15 @@ export class AcademicYearsPage implements OnInit {
     /** Dernier libellé proposé : tant que l'utilisateur ne l'a pas changé, il suit les dates. */
     private suggestedLabel = '';
 
+    constructor() {
+        resetPageOnChange(this.list.query, this.table);
+        // Une ligne cochée ne doit jamais être cachée par un filtre.
+        effect(() => {
+            this.list.query();
+            untracked(() => this.selected.set([]));
+        });
+    }
+
     ngOnInit(): void {
         this.load();
         const suggest = () => {
@@ -104,16 +151,20 @@ export class AcademicYearsPage implements OnInit {
         this.createForm.controls.end_date.valueChanges.subscribe(suggest);
     }
 
+    /** Actualiser : recharge les années (la plus récente en tête) et l'année courante. */
     load(): void {
         this.loading.set(true);
+        this.selected.set([]);
 
         this.academicYearService.getAll().subscribe({
             next: (years) => {
-                this.years.set(years);
+                this.years.set([...years].sort((a, b) => b.start_date.localeCompare(a.start_date) || a.label.localeCompare(b.label)));
+                this.selected.set([]);
                 this.loading.set(false);
             },
             error: (error: HttpErrorResponse) => {
                 this.years.set([]);
+                this.selected.set([]);
                 this.loading.set(false);
                 this.showError(apiErrorMessage(error, 'Impossible de charger les années académiques.'));
             }
@@ -125,32 +176,18 @@ export class AcademicYearsPage implements OnInit {
         });
     }
 
-    onGlobalFilter(table: Table, event: Event): void {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
-    }
-
     statusSeverity(status: string): 'success' | 'secondary' | 'warn' {
         if (status === 'ACTIVE') {
             return 'success';
         }
-
         if (status === 'CLOSED') {
             return 'secondary';
         }
-
         return 'warn';
     }
 
     statusLabel(status: string): string {
-        if (status === 'ACTIVE') {
-            return 'Active';
-        }
-
-        if (status === 'CLOSED') {
-            return 'Clôturée';
-        }
-
-        return status;
+        return academicYearStatusLabel(status);
     }
 
     openCreateDialog(): void {
@@ -178,15 +215,11 @@ export class AcademicYearsPage implements OnInit {
         this.creating.set(true);
 
         this.academicYearService
-            .create({
-                label: raw.label.trim(),
-                start_date: this.toApiDate(raw.start_date as Date),
-                end_date: this.toApiDate(raw.end_date as Date)
-            })
+            .create(toAcademicYearPayload({ label: raw.label, start_date: raw.start_date as Date, end_date: raw.end_date as Date }))
             .subscribe({
                 next: (year) => {
-                    this.years.set([year, ...this.years()]);
                     this.academicCatalog.invalidateAcademicYears();
+                    this.load();
                     this.creating.set(false);
                     this.createDialogVisible.set(false);
                     this.showSuccess(`Année ${year.label} créée.`);
@@ -267,13 +300,6 @@ export class AcademicYearsPage implements OnInit {
             ...item,
             status: updated.status === 'ACTIVE' && item.status === 'ACTIVE' ? 'CLOSED' : item.status
         })));
-    }
-
-    private toApiDate(date: Date): string {
-        const yyyy = date.getFullYear();
-        const mm = String(date.getMonth() + 1).padStart(2, '0');
-        const dd = String(date.getDate()).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd}T00:00:00Z`;
     }
 
     private showSuccess(detail: string): void {
